@@ -7,6 +7,7 @@ import MapView from "@/components/MapView";
 import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
 import LodgingModal from "@/components/LodgingModal";
 import TransportGuide from "@/components/TransportGuide";
+import ExtLink from "@/components/ExtLink";
 import { Ends, Icon, Modal, Thumb } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
@@ -75,7 +76,7 @@ export default function StudioPage() {
                         <div className="w-[52px] h-[52px] rounded-xl grid place-items-center shrink-0" style={{ background: "linear-gradient(127deg,#d9c9b4,#b89f82 71%)" }}><Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} /></div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <span className="lab text-br">{fT(s.item.StartTime)} – {fT(s.item.EndTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>
-                          <span className="font-semibold truncate">{s.name}</span>
+                          <span className="font-semibold truncate"><ExtLink url={s.row.LinkURL}>{s.name}</ExtLink></span>
                           <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{fmt(s.item.EstimatedCost)}<span className={`badge ${BD[badge]}`}>{badge}</span>{(st === "Limited" || st === "Unavailable") && <span className="badge bg-ebg text-df">{st}</span>}<span>{s.pl.DestinationName}</span></span>
                         </div>
                         {!booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
@@ -88,7 +89,7 @@ export default function StudioPage() {
             {D.stay && <Thumb src={D.stay.row.ImageURL || D.stay.pl.ImageURL} alt={D.stay.row.AccommodationName} icon="Map" size={56} />}
             <div className="flex-1 min-w-0">
               <div className="lab text-tx2">Lodging tonight</div>
-              {D.stay ? <><div className="font-semibold truncate">{D.stay.row.AccommodationName}</div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
+              {D.stay ? <><div className="font-semibold truncate"><ExtLink url={D.stay.row.LinkURL}>{D.stay.row.AccommodationName}</ExtLink></div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
             </div>
             {!booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
