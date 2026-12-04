@@ -41,7 +41,7 @@ export function ExportModal({ itId, onClose }) {
   };
   return (
     <Modal onClose={onClose}>
-      <h2 className="text-[22px] font-semibold">Export PDF</h2><p className="text-tx2">Schedule, route overview, expense breakdown and any simulated transaction reference.</p>
+      <h2 className="text-[22px] font-semibold">Export PDF</h2><p className="text-tx2">Schedule, route overview and expense breakdown.</p>
       <Field label="Page size"><select className="input" value={z} onChange={(e) => setZ(e.target.value)}><option>A4</option><option>Letter</option></select></Field>
       <Ends><button className="btn" onClick={onClose}>Cancel</button><button className="btn-p" disabled={busy} onClick={go}>{busy ? "Creating…" : "Export PDF"}</button></Ends>
     </Modal>
