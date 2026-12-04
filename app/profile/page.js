@@ -29,7 +29,7 @@ export default function ProfilePage() {
           <div className="flex flex-col gap-4">
             <div className="box"><div className="w-[72px] h-[72px] rounded-full bg-hi grid place-items-center text-[26px] font-semibold">{user.FirstName[0].toUpperCase()}</div>
               <h2 className="text-[22px] font-semibold mt-3">{user.FirstName} {user.LastName}</h2><div className="text-tx2">{user.Email}</div>{user.PhoneNumber && <div className="text-tx2">{user.PhoneNumber}</div>}
-              <div className="grid grid-cols-2 gap-3 mt-3.5">{[["Trips", trips.length], ["Booked", trips.filter((t) => t.Status === "Booked").length]].map(([a, b]) => <div key={a}><b className="block text-[28px] leading-9">{b}</b><span className="text-tx2">{a}</span></div>)}</div></div>
+              <div className="grid grid-cols-2 gap-3 mt-3.5">{[["Trips", trips.length]].map(([a, b]) => <div key={a}><b className="block text-[28px] leading-9">{b}</b><span className="text-tx2">{a}</span></div>)}</div></div>
             <div className="box flex flex-col gap-2"><b>Account</b><button className="btn" onClick={() => setM("edit")}>Edit profile</button><button className="btn" onClick={() => r.push("/settings")}>Settings</button><button className="btn" onClick={() => setM("out")}>Sign out</button></div>
           </div>
           <div className="flex flex-col gap-4">
