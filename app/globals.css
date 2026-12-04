@@ -26,4 +26,5 @@
   .td { @apply px-3 py-2.5 border-b border-bd align-top; }
 }
 .leaflet-container { font-family: inherit; }
+.pin-pick { background: #3d6473; }
 .pin { background: #e8592a; color: #fff; border: 3px solid #fff; border-radius: 9999px; width: 30px; height: 30px; display: grid; place-items: center; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }

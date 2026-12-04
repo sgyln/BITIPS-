@@ -5,13 +5,13 @@ import { useApp } from "@/components/Providers";
 import { audit, now } from "@/lib/db";
 
 export default function UsersPage() {
-  const { db, user: me, commit, toast } = useApp(), [q, setQ] = useState("");
+  const { db, user: me, save, toast } = useApp(), [q, setQ] = useState("");
   const rows = db.user.filter((u) => !q || `${u.FirstName} ${u.LastName} ${u.Email}`.toLowerCase().includes(q.toLowerCase()));
-  const upd = (u, patch, what) => { commit((d) => { Object.assign(d.user.find((x) => x.UserID === u.UserID), patch, { UpdatedAt: now() }); audit(d, me.UserID, "USER_ADMIN", `${what}: ${u.Email}`); }); toast("User updated"); };
+  const upd = async (u, patch, what) => { const error = await save((d) => { Object.assign(d.user.find((x) => x.UserID === u.UserID), patch, { UpdatedAt: now() }); audit(d, me.UserID, "USER_ADMIN", `${what}: ${u.Email}`); }); toast(error || "User updated"); };
   return (
     <AdminShell active="Users">
       <div className="max-w-[1100px] flex flex-col gap-4">
-        <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Users &amp; roles</h1><div className="text-tx2">Travelers and administrators. Suspended accounts cannot sign in.</div></div>
+        <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Users &amp; roles</h1><div className="text-tx2">Travelers and administrators. Suspended accounts lose all access. New accounts are created through registration.</div></div>
         <input className="input !max-w-[360px]" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="box !p-0 overflow-auto"><table className="w-full"><thead><tr>{["Name", "Email", "Phone", "Role", "Status", "Created", ""].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
           <tbody>{rows.map((u) => { const self = u.UserID === me.UserID; return (

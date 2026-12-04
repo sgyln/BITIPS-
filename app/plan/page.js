@@ -5,7 +5,8 @@ import Shell from "@/components/Shell";
 import { Ends, Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { daysBetween, mainDestinations } from "@/lib/engine";
-import { CURS } from "@/lib/seed";
+import { isoIn } from "@/components/useStartPlan";
+import { CURS } from "@/lib/consts";
 
 export default function PlanPage() {
   const r = useRouter(), { db, draft, setDraft, picks } = useApp();
@@ -24,7 +25,7 @@ export default function PlanPage() {
   };
   return (
     <Shell active="Explore">
-      <main className="flex-1 overflow-auto p-8">
+      <main className="flex-1 overflow-auto p-4 md:p-8">
         <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Plan a trip</h1>
         <p className="text-tx2">Trip parameters feed the rule-based generator. Your saved preferences weight the options.{picks.length ? ` ${picks.length} queued activit${picks.length > 1 ? "ies" : "y"} will be included.` : ""}</p>
         <form onSubmit={submit} noValidate className="box max-w-[640px] mt-4">
@@ -32,7 +33,7 @@ export default function PlanPage() {
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Origin" error={err.origin}><input className={`input ${bad("origin")}`} value={f.origin} onChange={on("origin")} /></Field>
             <Field label="Destination"><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map((d) => <option key={d.DestinationID} value={d.DestinationID}>{d.DestinationName}{d.Status === "Limited" ? " (map only)" : ""}</option>)}</select></Field>
-            <Field label="Start date" error={err.start}><input type="date" min="2026-10-10" className={`input ${bad("start")}`} value={f.start} onChange={on("start")} /></Field>
+            <Field label="Start date" error={err.start}><input type="date" min={isoIn(0)} className={`input ${bad("start")}`} value={f.start} onChange={on("start")} /></Field>
             <Field label="End date" error={err.end}><input type="date" className={`input ${bad("end")}`} value={f.end} onChange={on("end")} /></Field>
             <Field label="Travelers" error={err.trav}><input type="number" min="1" max="10" className={`input ${bad("trav")}`} value={f.trav} onChange={on("trav", 1)} /></Field>
             <Field label="Total budget (PHP)" error={err.budget}><input type="number" className={`input ${bad("budget")}`} value={f.budget} onChange={on("budget", 1)} /></Field>

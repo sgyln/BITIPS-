@@ -1,45 +1,72 @@
 "use client";
 // Leaflet + OpenStreetMap (Process 5.0): destination markers, route polylines with distance/time,
 // worldwide browsing and destination search (Nominatim), ocean-boundary "route unavailable" state.
+// onSelect(stop) fires when a marker is clicked; onPick({lat,lng}) turns the map into a coordinate picker.
 import { useEffect, useRef, useState } from "react";
 
-export default function MapView({ stops = [], legs = [], center, search = true, className = "" }) {
-  const el = useRef(null), map = useRef(null), layer = useRef(null), LRef = useRef(null);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+export default function MapView({ stops = [], legs = [], center, search = true, numbered = true, onSelect, onPick, picked, focus, className = "" }) {
+  const el = useRef(null), map = useRef(null), layer = useRef(null), pickLayer = useRef(null), LRef = useRef(null), props = useRef({});
   const [q, setQ] = useState(""), [msg, setMsg] = useState("");
+  props.current = { stops, legs, onSelect, onPick, picked, center, numbered };
 
   useEffect(() => {
-    let dead = false;
+    let dead = false, ro;
     (async () => {
       const L = (await import("leaflet")).default;
       if (dead || map.current) return;
       LRef.current = L;
-      map.current = L.map(el.current, { zoomControl: true }).setView(center || [10.6713, 122.9511], 13);
+      const p = props.current;
+      map.current = L.map(el.current, { zoomControl: false }).setView(p.picked || p.center || [10.6713, 122.9511], 13);
+      L.control.zoom({ position: "bottomright" }).addTo(map.current);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map.current);
       layer.current = L.layerGroup().addTo(map.current);
-      draw();
+      pickLayer.current = L.layerGroup().addTo(map.current);
+      map.current.on("click", (e) => { const w = e.latlng.wrap(); props.current.onPick?.({ lat: +w.lat.toFixed(6), lng: +w.lng.toFixed(6) }); });
+      ro = new ResizeObserver(() => map.current?.invalidateSize()); ro.observe(el.current);
+      draw(); drawPick();
     })();
-    return () => { dead = true; map.current?.remove(); map.current = null; };
+    return () => { dead = true; ro?.disconnect(); map.current?.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const sig = JSON.stringify([stops.map((s) => [s.lat, s.lng, s.name]), legs.map((l) => [l.from, l.to, l.boat, Math.round(l.km * 10), l.mins])]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [sig]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { drawPick(); }, [picked?.[0], picked?.[1]]);
+  useEffect(() => { if (focus && map.current) map.current.setView(focus, 16); }, [focus]);
 
   function draw() {
     const L = LRef.current; if (!L || !map.current) return;
+    const { stops, legs, numbered } = props.current;
     layer.current.clearLayers();
-    const pts = stops.filter((s) => s.lat != null).map((s) => [s.lat, s.lng]);
+    const has = (s) => s && s.lat != null && s.lng != null;
+    const pts = stops.filter(has).map((s) => [s.lat, s.lng]);
     legs.forEach((g) => {
-      const a = stops[g.from], b = stops[g.to]; if (!a || !b) return;
+      const a = stops[g.from], b = stops[g.to]; if (!has(a) || !has(b)) return;
       L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: g.boat ? "#e8592a" : "#3d6473", weight: 4, dashArray: g.boat ? "8 8" : null })
         .bindTooltip(g.boat ? "Route unavailable · ocean boundary" : `${g.km.toFixed(1)} km · ${g.mins} min`, { permanent: true, direction: "center", className: "" }).addTo(layer.current);
     });
-    stops.forEach((s, i) => s.lat != null && L.marker([s.lat, s.lng], { icon: L.divIcon({ className: "", html: `<div class="pin">${i + 1}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).bindPopup(`<b>${s.name}</b>`).addTo(layer.current));
+    stops.forEach((s, i) => {
+      if (!has(s)) return;
+      const m = L.marker([s.lat, s.lng], { title: s.name, icon: L.divIcon({ className: "", html: `<div class="pin">${numbered ? i + 1 : "●"}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(layer.current);
+      if (props.current.onSelect) m.on("click", () => props.current.onSelect(s)); else m.bindPopup(`<b>${esc(s.name)}</b>`);
+    });
+    if (props.current.onPick) return;
     if (pts.length > 1) map.current.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
     else if (pts.length === 1) map.current.setView(pts[0], 15);
   }
+  function drawPick() {
+    const L = LRef.current; if (!L || !map.current) return;
+    pickLayer.current.clearLayers();
+    const p = props.current.picked; if (!p) return;
+    const m = L.marker(p, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: "", html: '<div class="pin pin-pick">✓</div>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(pickLayer.current);
+    m.on("dragend", () => { const w = m.getLatLng().wrap(); props.current.onPick?.({ lat: +w.lat.toFixed(6), lng: +w.lng.toFixed(6) }); });
+    if (!map.current.getBounds().contains(p)) map.current.setView(p);
+  }
   async function find(e) {
-    e.preventDefault(); if (!q.trim()) return; setMsg("Searching…");
+    e?.preventDefault(); if (!q.trim()) return; setMsg("Searching…");
     try {
       const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`)).json();
       if (!r[0]) return setMsg("No match found.");
@@ -47,13 +74,13 @@ export default function MapView({ stops = [], legs = [], center, search = true, 
     } catch { setMsg("Search unavailable (offline?)."); }
   }
   return (
-    <section className={`relative ${className}`}>
+    <section className={`relative isolate ${className}`}>
       <div ref={el} className="absolute inset-0" />
       {search && (
-        <form onSubmit={find} className="absolute top-3 left-3 right-14 z-[500] flex gap-2 max-w-[420px]">
-          <input className="flex-1 h-10 rounded-full border border-bd px-4 bg-white shadow" placeholder="Search any place worldwide" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="btn shadow">Go</button>
-        </form>
+        <div className="absolute top-3 left-3 right-3 z-[500] flex gap-2 max-w-[420px]">
+          <input className="flex-1 min-w-0 h-10 rounded-full border border-bd px-4 bg-white shadow" placeholder="Search any place worldwide" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && find(e)} />
+          <button type="button" className="btn shadow" onClick={find}>Go</button>
+        </div>
       )}
       {msg && <div className="absolute bottom-6 left-3 z-[500] bg-white rounded-full px-3 py-1 lab shadow">{msg}</div>}
     </section>

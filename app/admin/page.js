@@ -15,7 +15,7 @@ export default function AdminDashboard() {
   // 8.1 report request -> 8.2 aggregate D1, D3, D4, D6, D7 -> 8.3 analytics report
   const R = useMemo(() => {
     const ok = (s) => (!from || s.slice(0, 10) >= from) && (!to || s.slice(0, 10) <= to);
-    const its = db.itinerary.filter((i) => i.Status !== "Deleted" && ok(i.CreatedAt)), travelers = db.user.filter((u) => u.UserRole === "Traveler");
+    const its = db.itinerary.filter((i) => i.Status !== "Deleted" && ok(i.CreatedAt) && db.trip_budget.some((b) => b.ItineraryID === i.ItineraryID)), travelers = db.user.filter((u) => u.UserRole === "Traveler");
     const tx = db.transaction.filter((t) => t.TransactionStatus === "Success" && ok(t.TransactionDate));
     const spend = {}, peak = {};
     its.forEach((i) => { const m = i.CreatedAt.slice(0, 7), c = computeBudget(db, i.ItineraryID); (spend[m] ||= { n: 0, budget: 0, planned: 0 }); spend[m].n++; spend[m].budget += c.budget.TotalBudget; spend[m].planned += c.sum; daysBetween(i.StartDate, i.EndDate).forEach((d) => (peak[d] = (peak[d] || 0) + 1)); });
