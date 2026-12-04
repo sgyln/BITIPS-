@@ -2,7 +2,6 @@
   "name": "bitips",
   "version": "0.1.0",
   "private": true,
-  "engines": { "node": ">=20" },
   "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
