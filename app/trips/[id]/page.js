@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
+import LodgingModal from "@/components/LodgingModal";
 import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
@@ -31,6 +32,7 @@ export default function StudioPage() {
   if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips"><div className="p-8">Trip not found. <Link className="underline" href="/trips">Back to My Trips</Link></div></Shell>;
   const { it, totals: T, fmt } = v, D = v.days[Math.min(day, v.days.length - 1)], close = () => setM(null), df = T.deficit;
   const booked = it.Status === "Booked";
+  const isLast = D.date === v.days[v.days.length - 1].date;
 
   const refresh = async () => {
     setBusy(true);
@@ -78,7 +80,13 @@ export default function StudioPage() {
                 </div>
               </div>);
           })}
-          {D.stay && <div className="lab text-tx2 max-w-[660px] px-2">Lodging tonight: {D.stay.row.AccommodationName} ({D.stay.row.AccommodationType}) · {fmt(D.stay.item.EstimatedCost)}</div>}
+          {(D.stay || !isLast) && <div className="max-w-[660px] bg-white rounded-2xl p-3 flex items-center gap-3 flex-wrap">
+            <div className="flex-1 min-w-0">
+              <div className="lab text-tx2">Lodging tonight</div>
+              {D.stay ? <><div className="font-semibold truncate">{D.stay.row.AccommodationName}</div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
+            </div>
+            {!booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
+          </div>}
           {!D.stops.length && <div className="note">This day is empty. Use “+ Add activity”.</div>}
           {booked && <div className="note">This itinerary is booked (simulated), so editing is locked.</div>}
         </main>
@@ -96,6 +104,7 @@ export default function StudioPage() {
         {activeActivities(db).filter((a) => place(db, a.DestinationID).Region === v.dest.Region && !D.stops.some((s) => s.row.ActivityID === a.ActivityID)).map((a) => <button key={a.ActivityID} className="opt" onClick={() => doAdd(a)}><span className="flex items-center gap-2"><Icon t={a.ActivityType} size={18} />{a.ActivityName}</span><span>{fmt(a.ActivityCost * it.NumberOfTravelers)}</span></button>)}
         <Ends><button className="btn" onClick={close}>Cancel</button></Ends></Modal>}
       {m?.k === "rem" && <Modal onClose={close}><h2 className="text-[22px] font-semibold">Remove this activity?</h2><p className="text-tx2">{m.name} will be removed from Day {day + 1}.</p><Ends><button className="btn" onClick={close}>Keep</button><button className="btn-p" onClick={() => doRem(m.item)}>Remove</button></Ends></Modal>}
+      {m?.k === "stay" && <LodgingModal itId={itId} date={D.date} dayNo={v.days.indexOf(D) + 1} onClose={close} />}
       {m?.k === "edit" && <EditModal itId={itId} onClose={close} />}
       {m?.k === "exp" && <ExportModal itId={itId} onClose={close} />}
       {m?.k === "opt" && <AdjustModal itId={itId} onClose={close} onEdit={() => setM({ k: "edit" })} />}
