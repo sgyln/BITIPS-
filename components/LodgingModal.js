@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Ends, Modal } from "@/components/ui";
+import ExtLink from "@/components/ExtLink";
 import { useApp } from "@/components/Providers";
 import { daysBetween, itemsOf, regionOf, viewTrip } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
@@ -44,7 +45,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
           const id = o.row.AccommodationID, shut = o.closed.length > 0, mine = known && now.every((i) => i.AccommodationID === id), on = sel === id;
           const total = o.perNight * dates.length, d = known ? total - nowCost : null;
           return (
-            <button key={id} disabled={shut} onClick={() => setSel(id)} className={`text-left rounded-[20px] border p-3.5 w-full ${on ? "border-tx bg-bg2" : "border-bd bg-white"} ${shut ? "opacity-50" : ""}`}>
+            <div key={id} className="flex flex-col gap-1"><button disabled={shut} onClick={() => setSel(id)} className={`text-left rounded-[20px] border p-3.5 w-full ${on ? "border-tx bg-bg2" : "border-bd bg-white"} ${shut ? "opacity-50" : ""}`}>
               <div className="flex justify-between gap-3 items-start">
                 <div className="min-w-0">
                   <div className="font-semibold">{o.row.AccommodationName}</div>
@@ -65,6 +66,8 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
                 {!mine && d != null && d > 0 && <span className="badge bg-bg2 text-tx2">+{v.fmt(d)}</span>}
               </div>
             </button>
+            {o.row.LinkURL && <div className="px-3.5"><ExtLink url={o.row.LinkURL} className="lab">View lodging page</ExtLink></div>}
+            </div>
           );
         })}
       </div>
