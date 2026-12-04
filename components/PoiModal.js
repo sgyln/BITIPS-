@@ -3,6 +3,7 @@ import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { fD, fT, place } from "@/lib/engine";
+import ExtLink from "@/components/ExtLink";
 
 export default function PoiModal({ a, onClose, onPlan }) {
   const { db, fmt, picks, setPicks, toast } = useApp(), pl = place(db, a.DestinationID);
@@ -22,6 +23,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
           <span className={`badge my-2 ${BD[a.DataStatus]}`}>{a.DataStatus}</span>
           <div className="text-tx2">{a.Description}</div>
           {[["Location", pl.DestinationName], ["Starts", fT(a.OpeningTime)], ["Duration", fD(a.Duration)], ["Hours", `${fT(a.OpeningTime)} – ${fT(a.ClosingTime)}`]].map(([x, y]) => <div key={x} className="flex justify-between py-1.5 gap-3"><span className="text-tx2">{x}</span><b className="text-right">{y}</b></div>)}
+          {a.LinkURL && <div className="mt-2"><ExtLink url={a.LinkURL}>Visit website / page</ExtLink></div>}
         </div>
       </div>
       <Ends><button className="btn" onClick={onClose}>Close</button><button className="btn-p" onClick={add}>Add to Itinerary</button></Ends>
