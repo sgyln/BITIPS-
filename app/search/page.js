@@ -22,7 +22,7 @@ export default function SearchPage() {
           <div className="flex gap-2 flex-wrap">{["All", "Heritage", "Culinary", "Nature", "Coastal"].map((c) => <button key={c} className={`chip ${search.c === c ? "chip-on" : ""}`} onClick={() => setSearch({ ...search, c })}>{c}</button>)}<Link href="/" className="chip">← Back</Link></div>
           {L.map((a) => (
             <div key={a.ActivityID} className="flex flex-wrap items-center gap-3 md:gap-4 bg-white border border-bd rounded-[20px] px-5 py-4">
-              <Thumb src={place(db, a.DestinationID).ImageURL} icon={a.ActivityType} size={48} />
+              <Thumb src={a.ImageURL || place(db, a.DestinationID).ImageURL} icon={a.ActivityType} size={48} />
               <div className="flex-1 min-w-[180px]"><div className="font-semibold truncate">{a.ActivityName}</div><div className="text-tx2">{a.ActivityCost ? `From ${fmt(a.ActivityCost)} / guest` : fmt(0)} · {place(db, a.DestinationID).DestinationName}</div></div>
               <span className="badge bg-ebg text-efg">{a.ActivityType}</span><span className={`badge ${BD[a.DataStatus]}`}>{a.DataStatus}</span>
               <button className="text-br font-medium whitespace-nowrap" onClick={() => setSel(a)}>View details →</button>
