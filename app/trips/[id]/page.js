@@ -6,7 +6,8 @@ import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
 import LodgingModal from "@/components/LodgingModal";
-import { Ends, Icon, Modal } from "@/components/ui";
+import TransportGuide from "@/components/TransportGuide";
+import { Ends, Icon, Modal, Thumb } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { addActivity, activeActivities, recalc, dateRange, fD, fT, place, removeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
@@ -17,7 +18,7 @@ const SLOTS = [["M", "Morning", "bg-mo"], ["A", "Afternoon", "bg-af"], ["E", "Ev
 const slotOf = (t) => (toMin(t) < 720 ? "M" : toMin(t) < 1020 ? "A" : "E");
 
 export default function StudioPage() {
-  const { id } = useParams(), itId = Number(id), r = useRouter(), A = useApp(), { db, commit, toast, failProvider, failPayment } = A;
+  const { id } = useParams(), itId = Number(id), r = useRouter(), A = useApp(), { db, commit, toast, failProvider } = A;
   const [day, setDay] = useState(0), [m, setM] = useState(null), [busy, setBusy] = useState(false);
   const v = viewTrip(db, itId);
   const locked = v?.it.Status === "Booked";
@@ -25,10 +26,10 @@ export default function StudioPage() {
     const h = (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || m || e.metaKey || e.ctrlKey) return;
       if (e.key === "a" && !locked) setM({ k: "add" });
-      if (e.key === "f") { failProvider.current = !failProvider.current; failPayment.current = failProvider.current; toast(failProvider.current ? "Failure simulation ON: provider outage and next payment declined" : "Failure simulation off"); }
+      if (e.key === "f") { failProvider.current = !failProvider.current; toast(failProvider.current ? "Failure simulation ON: provider outage" : "Failure simulation off"); }
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
-  }, [m, locked, failProvider, failPayment, toast]);
+  }, [m, locked, failProvider, toast]);
   if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips"><div className="p-8">Trip not found. <Link className="underline" href="/trips">Back to My Trips</Link></div></Shell>;
   const { it, totals: T, fmt } = v, D = v.days[Math.min(day, v.days.length - 1)], close = () => setM(null), df = T.deficit;
   const booked = it.Status === "Booked";
@@ -46,7 +47,10 @@ export default function StudioPage() {
   const doSwap = (itemId, toId) => { const e = commit((d) => swapItem(d, itId, itemId, toId)); close(); toast(e || "Swapped"); };
   const doAdd = (a) => { const e = commit((d) => addActivity(d, itId, D.date, a.ActivityID)); close(); toast(e || `Added ${a.ActivityName}`); };
   const doRem = (item) => { const copy = { ...item }; commit((d) => removeItem(d, itId, item.ItineraryItemID)); close(); toast("Activity removed", "Undo", () => commit((d) => { d.itinerary_item.push(copy); recalc(d, itId); })); };
-  const stops = D.stops.map((s) => ({ lat: s.pl.Latitude, lng: s.pl.Longitude, name: s.name }));
+  const stops = [
+    ...D.stops.map((s) => ({ lat: s.pl.Latitude, lng: s.pl.Longitude, name: s.name })),
+    ...(D.stay?.pl?.Latitude != null ? [{ lat: D.stay.pl.Latitude, lng: D.stay.pl.Longitude, name: `Lodging: ${D.stay.row.AccommodationName}` }] : []), // appended last so route-leg indexes stay valid
+  ];
 
   return (
     <Shell active="Trips">
@@ -81,12 +85,14 @@ export default function StudioPage() {
               </div>);
           })}
           {(D.stay || !isLast) && <div className="max-w-[660px] bg-white rounded-2xl p-3 flex items-center gap-3 flex-wrap">
+            {D.stay && <Thumb src={D.stay.row.ImageURL || D.stay.pl.ImageURL} alt={D.stay.row.AccommodationName} icon="Map" size={56} />}
             <div className="flex-1 min-w-0">
               <div className="lab text-tx2">Lodging tonight</div>
-              {D.stay ? <><div className="font-semibold truncate">{D.stay.row.AccommodationName}</div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
+              {D.stay ? <><div className="font-semibold truncate">{D.stay.row.AccommodationName}</div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
             </div>
             {!booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
+          <TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} />
           {!D.stops.length && <div className="note">This day is empty. Use “+ Add activity”.</div>}
           {booked && <div className="note">This itinerary is booked (simulated), so editing is locked.</div>}
         </main>
@@ -96,7 +102,6 @@ export default function StudioPage() {
         {[["Transport", T.transport, "#3d6473"], ["Lodging", T.lodging, "#e8592a"], ["Meals", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Other", T.other, "#9ca3af"]].map(([l, x, c]) => <span key={l} className="lab bg-bg2 px-3.5 py-2 rounded-full flex gap-2 items-center whitespace-nowrap"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l} {fmt(x)}</span>)}
         <span className="flex-1" />
         {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-3.5 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Deficit -{fmt(df)}</button> : <span className="bg-ev text-ok font-semibold px-3.5 py-2 rounded-full whitespace-nowrap">Within budget · {fmt(-df)} left</span>}
-        <button className="btn-p md:w-[200px]" onClick={() => r.push(`/trips/${itId}/${booked ? "receipt" : "checkout"}`)}>{booked ? "View receipt" : "Proceed to Checkout"}</button>
       </footer>
 
       {m?.k === "swap" && <SwapModal itId={itId} item={m.item} onPick={doSwap} onClose={close} fmt={fmt} />}
