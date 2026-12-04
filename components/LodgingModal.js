@@ -1,13 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Ends, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { itemsOf, viewTrip } from "@/lib/engine";
+import { daysBetween, itemsOf, regionOf, viewTrip } from "@/lib/engine";
+import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
 import { lodgingOptions, nightsOf, setLodging } from "@/lib/lodging";
 
 // Traveler picks where to stay: the same lodging for every night, or just one night.
 export default function LodgingModal({ itId, date, dayNo, onClose }) {
-  const { db, commit, toast } = useApp(), v = viewTrip(db, itId), nights = nightsOf(v.it);
+  const { db, commit, toast, failProvider } = useApp(), v = viewTrip(db, itId), nights = nightsOf(v.it);
+  // Refresh lodging availability when the modal opens so unavailable dates are blocked.
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const refs = refsFor(db, regionOf(db, v.it), daysBetween(v.it.StartDate, v.it.EndDate)).filter((r) => r.type === "lodging");
+      const q = await queryProvider(refs, { outage: !!failProvider?.current });
+      if (live && q.live) commit((d) => { storeAvailability(d, refs, q); });
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const canSplit = nights.length > 1 && nights.includes(date);
   const [scope, setScope] = useState("all"), [sel, setSel] = useState(null);
   const dates = scope === "one" ? [date] : nights, opts = lodgingOptions(db, itId, dates);
