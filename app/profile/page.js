@@ -14,15 +14,16 @@ export default function ProfilePage() {
   const [p, setP] = useState(rowToPref(prefRow)), [m, setM] = useState(null), [err, setErr] = useState({});
   const [f, setF] = useState({ first: user.FirstName, last: user.LastName, email: user.Email, phone: user.PhoneNumber || "" });
   const trips = db.itinerary.filter((i) => i.UserID === user.UserID && i.Status !== "Deleted").sort((a, b) => b.ItineraryID - a.ItineraryID);
-  const saveP = () => {
+  const saveP = async () => {
     const x = {}, em = f.email.trim().toLowerCase();
     if (!f.first.trim()) x.first = "Required"; if (!f.last.trim()) x.last = "Required"; if (!/^\S+@\S+\.\S+$/.test(em)) x.email = "Enter a valid email"; if (f.phone && !/^[0-9+\-\s]{7,20}$/.test(f.phone)) x.phone = "Enter a valid phone number";
-    if (!Object.keys(x).length) { const e = updateProfile(f.first.trim(), f.last.trim(), em, f.phone.trim()); if (e) x.email = e; }
-    setErr(x); if (!Object.keys(x).length) { setM(null); toast("Profile updated"); }
+    let res = {};
+    if (!Object.keys(x).length) { res = await updateProfile(f.first.trim(), f.last.trim(), em, f.phone.trim()); if (res.error) x.email = res.error; }
+    setErr(x); if (!Object.keys(x).length) { setM(null); toast(res.emailChanged ? "Saved. Confirm the new email from your inbox." : "Profile updated"); }
   };
   return (
     <Shell active="Profile">
-      <main className="flex-1 overflow-auto p-8"><div className="max-w-[1120px] mx-auto">
+      <main className="flex-1 overflow-auto p-4 md:p-8"><div className="max-w-[1120px] mx-auto">
         <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px] mb-4">Profile</h1>
         <div className="grid lg:grid-cols-[minmax(260px,400px)_1fr] gap-6 items-start">
           <div className="flex flex-col gap-4">

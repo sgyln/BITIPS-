@@ -41,8 +41,8 @@ export function Modal({ children, onClose, dark, wide }) {
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return (
-    <div className={`fixed inset-0 z-50 grid place-items-center p-5 ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`bg-card rounded-3xl p-8 w-full ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>{children}</div>
+    <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>{children}</div>
     </div>
   );
 }
@@ -50,3 +50,6 @@ export const Field = ({ label, error, children }) => (
   <label className="block mt-3.5"><span className="block lab text-tx2 mb-1">{label}</span>{children}{error && <em className="not-italic text-df text-xs">{error}</em>}</label>
 );
 export const Ends = ({ children }) => <div className="flex gap-2 justify-end mt-5 flex-wrap">{children}</div>;
+export const Thumb = ({ src, alt = "", icon = "Map", size = 52 }) => src
+  ? <img src={src} alt={alt} loading="lazy" className="rounded-xl object-cover shrink-0" style={{ width: size, height: size }} />
+  : <div className="rounded-xl bg-bg2 grid place-items-center shrink-0" style={{ width: size, height: size }}><Icon t={icon} /></div>;

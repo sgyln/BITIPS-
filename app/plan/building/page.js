@@ -37,7 +37,7 @@ export default function BuildingPage() {
   const shorten = () => { const e = new Date(draft.end + "T00:00:00Z"); e.setUTCDate(e.getUTCDate() - 1); setDraft({ ...draft, end: e.toISOString().slice(0, 10) < draft.start ? draft.start : e.toISOString().slice(0, 10) }); r.push("/plan"); };
   return (
     <Shell active="Explore">
-      <main className="flex-1 grid place-items-center p-8">
+      <main className="flex-1 grid place-items-center p-4 md:p-8">
         {stop?.type === "infeasible" ? (
           <div className="box max-w-[520px]"><h2 className="text-[22px] font-semibold">No feasible plan</h2>
             <p className="text-tx2 mt-2">Even the cheapest catalog options need about <b>PHP {Math.round(stop.min).toLocaleString()}</b> for this trip. Your budget is PHP {draft.budget.toLocaleString()}.</p>

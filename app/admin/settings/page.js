@@ -4,8 +4,7 @@ import AdminShell from "@/components/AdminShell";
 import { Ends, Field, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { audit } from "@/lib/db";
-import { RULES0 } from "@/lib/seed";
-import { BD } from "@/lib/consts";
+import { BD, RULES0 } from "@/lib/consts";
 
 const NUM = [["speedKmh", "Average local speed (km/h)"], ["circuity", "Road circuity factor"], ["mealMinutes", "Meal duration (minutes)"], ["maxDays", "Maximum trip length (days)"], ["tricycleCapacity", "Tricycle capacity (persons)"], ["taxiCapacity", "Taxi capacity (persons)"]];
 const AL = [["lodging", "Lodging"], ["meals", "Meals"], ["activities", "Activities"], ["transport", "Transportation"], ["other", "Other"]];

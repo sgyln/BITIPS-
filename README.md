@@ -2,28 +2,42 @@
 
 Budget-Based Intelligent Travel Itinerary Planning System. Desktop web app + Admin Portal, pilot destinations Bacolod, Silay and Mambukal.
 
-## Run
+## Run locally
 ```bash
+cp .env.example .env.local   # fill in the publishable (or anon) key from Supabase → Project Settings → API Keys
 npm install
-npm run dev        # http://localhost:3000   (needs a Node server: the provider & payment adapters are API routes)
+npm run dev                  # http://localhost:3000
 ```
-| Role | Login |
-|---|---|
-| Traveler | `demo@bitips.ph` / `bitips123` (or register) |
-| Administrator | `admin@bitips.ph` / `admin1234` → redirected to `/admin` |
 
-Press **F** on an itinerary to simulate a provider outage + a declined payment. Press **A** to add an activity.
+## Deploy
+Hosted on Vercel (project `bitips`), backed by Supabase. Pushing `main` deploys production; other branches get previews.
+The Supabase ↔ Vercel integration supplies `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+Previews and production share one database.
+
+### Supabase dashboard settings
+- Authentication → URL Configuration: set **Site URL** to the production address and add `https://<production>/**` and `http://localhost:3000/**` to **Redirect URLs**.
+- Authentication → Emails: set up custom SMTP (the built-in sender only reaches your Supabase team members), or turn **Confirm email** off.
+
+### First administrator
+Register through the app, then run in the Supabase SQL editor:
+```sql
+update public.profiles set "UserRole" = 'Administrator' where "Email" = 'you@example.com';
+```
+
+## Backend
+`supabase/migrations/` holds the schema, Row Level Security, the server-side sandbox payment (`pay_itinerary`), the image bucket and the pilot catalog.
+`lib/db.js` loads the rows a user may read and writes each change as one transaction through `apply_changes` (still subject to RLS).
 
 ## Traceability to the document
 | Document | Implementation |
 |---|---|
-| **Objectives / Scope: user management** (traveler + administrator, profiles, preference weights) | `/login` (sign in + register: first/last name, email, phone, salted SHA-256 hash), `/onboarding`, `/profile`, `/settings`, role routing in `components/Providers.js`, `/admin/users` (roles, suspend) |
+| **Objectives / Scope: user management** (traveler + administrator, profiles, preference weights) | `/login` (Supabase Auth: sign in, register, password reset), `/onboarding`, `/profile`, `/settings`, role routing in `components/Providers.js`, `/admin/users` (roles, suspend) |
 | **Process 2.0 Travel Master Data** with data-status labels | `/admin/catalog` — add/edit/archive destinations & POIs, activities, accommodations, meals, transport fares. Badges: Admin-Maintained / Estimated / Cached / Live |
 | **Process 3.0 Budget Allocation & Expense Computation** | `lib/engine.js` `computeBudget`, `refreshBudget`; category budgets from admin allocation rules (`TRIP_BUDGET`), currency snapshot (`DisplayCurrency`, `ExchangeRate`), deficit + status; `/budget` |
 | **Process 4.0 Rule-based generation, validation, suggestions** | `generate()` filters by preferences, sequences Morning/Afternoon/Evening blocks, enforces **opening/closing hours**, durations and **transit times**; `suggestAdjustments()` ranks cheaper alternatives by **preference match, budget benefit, schedule fit, data completeness, route fit** (weights editable in `/admin/settings`); traveler **accepts or rejects each** suggestion in the Optimize modal; nothing is removed without consent; plan is recalculated and revalidated |
 | **Process 5.0 Map & Routes** (Leaflet + OpenStreetMap) | `components/MapView.js`: OSM tiles, numbered markers, route polylines with km/min, worldwide pan + search (Nominatim), Boat-access places show the "route unavailable · ocean boundary" state; `/map`; `ROUTE` rows rebuilt on every change |
 | **Process 6.0 Provider Inventory Query** (Mock Provider API, cache, catalog fallback) | `app/api/provider/availability/route.js`; `lib/provider.js` writes `AVAILABILITY`; outage → cached records → catalog status; "Check availability" button; unavailable items are never scheduled |
-| **Process 7.0 Digital Payment** (mock GCash, Maya, card; test tokens) | `/trips/[id]/checkout`, `app/api/payment/charge/route.js` (rejects non-`tok_test_` tokens). Creates `BOOKING` (Pending→Confirmed), `TRANSACTION`, `EXPENSE` rows; itinerary becomes **Booked**; receipt page |
+| **Process 7.0 Digital Payment** (mock GCash, Maya, card; test tokens) | `/trips/[id]/checkout`, database function `pay_itinerary` (rejects non-`tok_test_` tokens). Creates `BOOKING` (Pending→Confirmed), `TRANSACTION`, `EXPENSE` rows; itinerary becomes **Booked**; receipt page |
 | **Process 8.0 Admin Dashboard & Analytics** | `/admin`: report request (date range) → aggregation over users, itineraries, budgets, transactions, audit → destination popularity, preference mix, spending trends, peak dates; CSV export |
 | **Audit log (D7)** | `/admin/audit`; every login, registration, preference/profile change, catalog edit, booking, PDF export and rule change is logged |
 | **Process 9.0 PDF export** | `lib/pdf.js`: schedule, route overview, itemised expenses, simulated transaction reference; records a `PDF_REPORT` row |
@@ -34,9 +48,10 @@ Press **F** on an itinerary to simulate a provider outage + a declined payment. 
 ### Extensions beyond the dictionary (flagged `EXTENSION` in `schema.sql`)
 `DESTINATION.Accessibility`, `*.DataStatus`, `MEAL_OPTION.Cuisine`, `ITINERARY.Origin / NumberOfTravelers`, `TRIP_BUDGET.DisplayCurrency / ExchangeRate`, `USER_PREFERENCE.TravelPace / DisplayCurrency / Language / Notify*`. These carry intake parameters and Figma settings the dictionary doesn't list.
 
-## Honest limitations
-- **Storage**: the 17 tables live in browser `localStorage` (`lib/db.js`), not a SQL server. `db/schema.sql` + `db/seed.sql` are ready for MySQL; swap `commit()` in `Providers.js` for API calls to move to a real DB. Auth is client-side, so it is not secure for production.
-- **Catalog coordinates and prices are approximate seed data**; Administrators are expected to maintain them. Verify before using for real planning.
-- Inter-city transport (origin → destination) is not modelled; transport cost is local legs priced from `TRANSPORT_OPTION` fares.
-- **Not built**: the Mobile Traveler App module, and the testing/documentation deliverables (WBS 5.x).
-- Not yet run through `next build` in my environment (no network): JSX syntax, imports, the engine and both API routes were checked, but expect to fix small issues on first run.
+## Limitations
+- Payments and provider availability are simulations; no money moves.
+- **Catalog coordinates and prices are approximate pilot data**; Administrators maintain them. Verify before real planning.
+- Route and schedule calculations run in the browser. The database prices bookings and enforces access.
+- Failed sign-ins are not written to the app's audit log (see Supabase Auth logs).
+- Inter-city transport is not modelled. The Mobile Traveler App module is not part of this repository.
+- `db/*.sql` is the original MySQL data-dictionary export, kept for the document; the live schema is in `supabase/migrations/`.

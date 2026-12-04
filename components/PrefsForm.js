@@ -16,7 +16,7 @@ export default function PrefsForm({ value, onChange, destinations = [] }) {
       <div className="mt-6">Interests (preferred activity types)</div>
       <Chips list={INTS} on={(i) => value.interests.includes(i)} onPick={toggle} />
       <div className="mt-6">Accommodation</div>
-      <div className="grid grid-cols-3 gap-3 mt-2">
+      <div className="grid sm:grid-cols-3 gap-3 mt-2">
         {ACC_TYPES.map((k) => (
           <button key={k} onClick={() => set("acc", k)} className={`relative text-left rounded-2xl p-4 border ${value.acc === k ? "bg-bg2 border-tx" : "bg-white border-bd"}`}>
             <i className={`absolute right-3.5 top-3.5 w-3.5 h-3.5 rounded-full border ${value.acc === k ? "bg-hi border-hi" : "bg-white border-bd"}`} />

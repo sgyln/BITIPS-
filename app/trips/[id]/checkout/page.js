@@ -6,46 +6,35 @@ import { Ends, Field, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { dateRange, viewTrip } from "@/lib/engine";
-import { audit, insert, now } from "@/lib/db";
+import { friendly } from "@/lib/db";
+import { supabase } from "@/lib/supabase";
 
 const WAL = { GCash: ["MOCK GCASH · TEST ONLY", "0917 000 0000"], Maya: ["MOCK MAYA · TEST ONLY", "0918 000 0000"], Card: ["TEST CARD · TEST ONLY", "4242 4242 4242 4242"] };
-const code = (p) => p + "-" + Math.random().toString(36).slice(2, 8).toUpperCase();
 
 export default function CheckoutPage() {
-  const { id } = useParams(), itId = Number(id), r = useRouter(), { db, user, commit, failPayment } = useApp(), v = viewTrip(db, itId);
+  const { id } = useParams(), itId = Number(id), r = useRouter(), { db, user, flush, reload, failPayment } = useApp(), v = viewTrip(db, itId);
   const [pm, setPm] = useState("GCash"), [modal, setModal] = useState(null), [err, setErr] = useState("");
   if (!v || v.it.UserID !== user.UserID) return <Shell active="Budget"><div className="p-8">Trip not found.</div></Shell>;
   const { totals: T, fmt, it } = v, w = WAL[pm], df = T.deficit;
   const banner = <div className="bg-ebg text-efg px-8 py-3 font-semibold text-xs tracking-wide">PROTOTYPE ENVIRONMENT: Simulation only. No real charges.</div>;
 
-  // 7.1 prepare booking -> 7.2 sandbox gateway -> 7.3 confirm, record transaction + expenses
+  // Process 7.0: the database prices the trip, runs the sandbox decision and records booking, transaction and expenses atomically.
   async function pay(number) {
     setModal("busy");
-    const bookingId = commit((d) => {
-      let b = d.booking.find((x) => x.ItineraryID === itId && x.BookingStatus === "Pending");
-      if (!b) b = insert(d, "booking", { UserID: user.UserID, ItineraryID: itId, BookingDate: now(), BookingStatus: "Pending", TotalAmount: T.sum, ConfirmationCode: code("BK") });
-      b.TotalAmount = T.sum; return b.BookingID;
-    });
     const declined = failPayment.current || number.endsWith("1111") || number === "4000000000000002";
     failPayment.current = false;
-    let res; try { res = await (await fetch("/api/payment/charge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method: pm, token: declined ? "tok_test_declined" : `tok_test_${pm.toLowerCase()}`, amount: T.sum }) })).json(); } catch { res = { status: "Failed", message: "Gateway unreachable (simulated)" }; }
-    const ok = res.status === "Success";
-    commit((d) => {
-      const b = d.booking.find((x) => x.BookingID === bookingId);
-      insert(d, "transaction", { BookingID: bookingId, UserID: user.UserID, TransactionDate: now(), Amount: T.sum, PaymentMethod: pm, TransactionType: "Payment", TransactionStatus: ok ? "Success" : "Failed", ReferenceNumber: res.reference || code("SBX-FAIL") });
-      if (ok) {
-        b.BookingStatus = "Confirmed"; const itn = d.itinerary.find((x) => x.ItineraryID === itId); itn.Status = "Booked"; itn.UpdatedAt = now();
-        d.itinerary_item.filter((i) => i.ItineraryID === itId).forEach((i) => (i.ItemStatus = "Booked"));
-        const bd = d.trip_budget.find((x) => x.ItineraryID === itId);
-        [["Transportation", T.transport], ["Lodging", T.lodging], ["Meals", T.meals], ["Activities", T.activities], ["Other", T.other]].filter(([, a]) => a > 0).forEach(([c, a]) => insert(d, "expense", { BudgetID: bd.BudgetID, ItineraryID: itId, ExpenseCategory: c, ExpenseDescription: `${c} for "${itn.ItineraryName}" (simulated)`, ExpenseAmount: a, ExpenseDate: now().slice(0, 10), PaymentMethod: pm, ExpenseStatus: "Paid (Simulated)" }));
-        audit(d, user.UserID, "PAYMENT_SUCCESS", `${b.ConfirmationCode} via ${pm}`);
-      } else { b.BookingStatus = "Pending"; audit(d, user.UserID, "PAYMENT_FAILED", `${pm} declined (simulated)`, "Failed"); }
-    });
-    if (ok) r.push(`/trips/${itId}/receipt`); else { setErr(res.message || "Declined"); setModal("fail"); }
+    let res;
+    try {
+      const pending = await flush(); if (pending) throw new Error(pending);
+      const { data, error } = await supabase.rpc("pay_itinerary", { p_itinerary: itId, p_method: pm, p_token: declined ? "tok_test_declined" : `tok_test_${pm.toLowerCase()}` });
+      if (error) throw error;
+      res = data; await reload();
+    } catch (e) { res = { status: "Failed", message: friendly(e) }; }
+    if (res.status === "Success") r.push(`/trips/${itId}/receipt`); else { setErr(res.message || "Declined"); setModal("fail"); }
   }
   return (
     <Shell active="Budget" banner={banner}>
-      <main className="flex-1 overflow-auto p-8"><div className="max-w-[1240px] grid gap-6">
+      <main className="flex-1 overflow-auto p-4 md:p-8"><div className="max-w-[1240px] grid gap-6">
         <div className="grid md:grid-cols-2 gap-6 items-start">
           <div className="box"><h2 className="text-[22px] font-semibold mb-3">Cost breakdown</h2>
             {[["Transportation", T.transport], ["Lodging", T.lodging], ["Meals", T.meals], ["Activities", T.activities], ["Other", T.other]].map(([a, b]) => <div key={a} className="flex justify-between py-1"><span>{a}</span><span>{fmt(b)}</span></div>)}
@@ -54,7 +43,7 @@ export default function CheckoutPage() {
           <div className="box"><h2 className="text-[22px] font-semibold mb-3">Test payment</h2>
             <div className="flex gap-2">{["GCash", "Maya", "Card"].map((m) => <button key={m} className={`chip ${pm === m ? "chip-on" : ""}`} onClick={() => setPm(m)}>{m === "Card" ? "Test Card" : "Mock " + m}</button>)}</div>
             <div className="bg-tx text-white rounded-2xl p-5 mt-3.5 flex flex-col gap-1.5"><span className="lab">{w[0]}</span><span className="text-lg">{w[1]}</span><span className="lab opacity-80">Simulated wallet. No funds move.</span></div>
-            <button className="btn-p w-full mt-3.5" onClick={() => setModal("pay")}>Complete Simulated Payment ({fmt(T.sum)})</button></div>
+            <button className="btn-p w-full mt-3.5" disabled={it.Status === "Booked"} onClick={() => setModal("pay")}>Complete Simulated Payment ({fmt(T.sum)})</button></div>
         </div>
         <div className="box"><h2 className="text-[22px] font-semibold mb-3">Trip summary</h2>
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">{[["Trip", it.ItineraryName], ["Dates", dateRange(it.StartDate, it.EndDate)], ["Travelers", it.NumberOfTravelers], ["Destination", v.dest.DestinationName], ["Total budget", fmt(v.budget.TotalBudget)]].map(([a, b]) => <div key={a}><div className="lab text-tx2">{a}</div>{b}</div>)}</div>

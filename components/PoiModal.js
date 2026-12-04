@@ -16,7 +16,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
     <Modal onClose={onClose}>
       <h2 className="text-[22px] font-semibold">{a.ActivityName}</h2>
       <div className="grid sm:grid-cols-2 gap-3 mt-4 items-start">
-        <div className="bg-bg2 rounded-2xl h-[200px] grid place-items-center"><Icon t={a.ActivityType} size={64} /></div>
+        {pl.ImageURL ? <img src={pl.ImageURL} alt={pl.DestinationName} className="w-full rounded-2xl h-[200px] object-cover" /> : <div className="bg-bg2 rounded-2xl h-[200px] grid place-items-center"><Icon t={a.ActivityType} size={64} /></div>}
         <div>
           <div className="text-df font-semibold text-base">{a.ActivityCost ? `From ${fmt(a.ActivityCost)} / guest` : "Free entry"}</div>
           <span className={`badge my-2 ${BD[a.DataStatus]}`}>{a.DataStatus}</span>

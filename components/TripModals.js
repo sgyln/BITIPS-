@@ -5,7 +5,7 @@ import { useApp } from "@/components/Providers";
 import { applyAdjustments, suggestAdjustments, updateTrip, viewTrip } from "@/lib/engine";
 import { insert, now, audit } from "@/lib/db";
 import { buildItineraryPdf } from "@/lib/pdf";
-import { CURS } from "@/lib/seed";
+import { CURS } from "@/lib/consts";
 
 export function EditModal({ itId, onClose }) {
   const { db, commit, toast } = useApp(), v = viewTrip(db, itId);

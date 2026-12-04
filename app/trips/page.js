@@ -20,10 +20,10 @@ export default function TripsPage() {
   };
   return (
     <Shell active="Trips">
-      <main className="flex-1 overflow-auto p-8"><div className="max-w-[1120px] mx-auto flex flex-col gap-4">
+      <main className="flex-1 overflow-auto p-4 md:p-8"><div className="max-w-[1120px] mx-auto flex flex-col gap-4">
         <div className="flex justify-between items-center"><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">My Trips</h1><button className="btn-p" onClick={() => start(first)}>+ New Trip</button></div>
         <div className="flex gap-2 flex-wrap">{["All", "Booked", "Drafts", "Over budget"].map((c) => <button key={c} className={`chip ${f === c ? "chip-on" : ""}`} onClick={() => setF(c)}>{c}</button>)}</div>
-        {L.length ? <div className="grid gap-6 grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">{L.map((v) => (
+        {L.length ? <div className="grid gap-6 grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))]">{L.map((v) => (
           <div key={v.it.ItineraryID} className="box">
             <div className="text-base font-medium">{v.it.ItineraryName}</div><div className="lab text-tx2">{dateRange(v.it.StartDate, v.it.EndDate)} · {v.dest.DestinationName}</div>
             <div className="text-2xl my-2">{v.fmt(v.totals.sum)}</div>
