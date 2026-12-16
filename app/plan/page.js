@@ -5,24 +5,29 @@ import Shell from "@/components/Shell";
 import { Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { daysBetween, fDate, mainDestinations, place } from "@/lib/engine";
-import { PLAN_MODES, isoIn } from "@/components/useStartPlan";
+import { PLAN_PATHS, isoIn, pathOf } from "@/components/useStartPlan";
+import { PrefAccordion, PrefSection, SECTIONS, TRIP_SECTIONS, DAY_SECTIONS } from "@/components/PrefSections";
+import { describePreferences } from "@/lib/preferences";
 import { normalizedPerPersonPerDay } from "@/lib/budget";
-import { CURS, DIETARY_OPTIONS, MAX_BUDGET, MAX_TRAVELERS } from "@/lib/consts";
+import { CURS, DIETARY_OPTIONS, MAX_BUDGET, MAX_TRAVELERS, rowToPref } from "@/lib/consts";
 
 // One question per screen. Each step validates only its own fields, so people never face a wall of inputs.
-const STEPS = [
-  ["how", "How to plan"],
-  ["where", "Where & when"],
-  ["who", "Who's going"],
-  ["budget", "Budget"],
+// The trip questions only appear on the "Answer a few questions" path, and the per-day screen only when
+// the traveler chose to set some days differently.
+const BASE = [["how", "How to plan"], ["where", "Where & when"], ["who", "Who's going"], ["budget", "Budget"]];
+const stepsFor = (f) => [
+  ...BASE,
+  ...(f.path === "Trip" ? [["scope", "Trip or days"], ...TRIP_SECTIONS.map((k) => [`pref:${k}`, SECTIONS[k].title]), ...(f.scope === "days" ? [["days", "Day by day"]] : [])] : []),
+  ...(f.path === "Profile" ? [["saved", "Your preferences"]] : []),
   ["review", "Review"],
 ];
 
 const budgetClass = (ppd) => (!ppd ? null : ppd < 2000 ? ["Budget-friendly", "bg-ev text-ok"] : ppd < 4500 ? ["Mid-range", "bg-af text-br"] : ["High-end", "bg-mo text-efg"]);
 
 export default function PlanPage() {
-  const r = useRouter(), { db, draft, setDraft, picks } = useApp();
-  const [f, setF] = useState(draft), [err, setErr] = useState({}), [step, setStep] = useState(0);
+  const r = useRouter(), { db, draft, setDraft, picks, prefRow } = useApp();
+  const [f, setF] = useState(draft && { path: pathOf(draft.planningMode), tp: rowToPref(prefRow), scope: "trip", dayPrefs: {}, ...draft }), [err, setErr] = useState({}), [step, setStep] = useState(0);
+  const [openDay, setOpenDay] = useState(null), [openSec, setOpenSec] = useState(null);
   const [travelers, setTravelers] = useState(draft?.travelers || [{ name: "Organizer", dietary: "None", accessibility: "", mandatory: [] }]);
   useEffect(() => { if (!draft) r.replace("/"); }, [draft, r]);
   if (!f) return null;
@@ -35,8 +40,11 @@ export default function PlanPage() {
   const dest = place(db, f.destId);
   const days = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end).length : 0;
   const ppd = normalizedPerPersonPerDay(f.budget || 0, f.trav || 0, days), cls = budgetClass(ppd);
-  const mode = PLAN_MODES.find(([k]) => k === (f.planningMode || "Automatic"));
-  const key = STEPS[step][0], last = step === STEPS.length - 1;
+  const STEPS = stepsFor(f), mode = PLAN_PATHS.find(([k]) => k === f.path) || PLAN_PATHS[0];
+  const key = STEPS[Math.min(step, STEPS.length - 1)][0], last = step >= STEPS.length - 1;
+  const goTo = (k) => setStep(Math.max(0, STEPS.findIndex(([s]) => s === k)));
+  const tripDates = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end) : [];
+  const dayCount = Object.keys(f.dayPrefs || {}).filter((d) => tripDates.includes(d)).length;
 
   const check = (k) => {
     const x = {};
@@ -47,6 +55,7 @@ export default function PlanPage() {
     }
     if (k === "who" && !(Number.isInteger(f.trav) && f.trav >= 1 && f.trav <= MAX_TRAVELERS)) x.trav = `1 to ${MAX_TRAVELERS} travelers per trip`;
     if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > MAX_BUDGET) x.budget = "Enter at most 10,000,000 PHP"; }
+    if (k === "pref:interests" && !f.tp.interests.length) x.interests = "Pick at least one kind of place";
     if (k === "review" && !f.title.trim()) x.title = "Give your trip a name";
     setErr(x); return !Object.keys(x).length;
   };
@@ -58,8 +67,9 @@ export default function PlanPage() {
   const submit = (e) => {
     e.preventDefault();
     if (!last) return next();
-    for (const [k] of STEPS) if (!check(k)) { setStep(STEPS.findIndex(([s]) => s === k)); return; }
-    setDraft({ ...f, title: f.title.trim(), travelers: f.isGroupTrip ? travelers : [] }); r.push("/plan/building");
+    for (const [k] of STEPS) if (!check(k)) { goTo(k); return; }
+    const dayPrefs = f.path === "Trip" && f.scope === "days" ? Object.fromEntries(Object.entries(f.dayPrefs || {}).filter(([d]) => tripDates.includes(d))) : {};
+    setDraft({ ...f, title: f.title.trim(), dayPrefs, planningMode: f.path === "Manual" ? "Manual" : picks.length ? "ExploreAndGenerate" : "Automatic", travelers: f.isGroupTrip ? travelers : [] }); r.push("/plan/building");
   };
 
   return (
@@ -67,7 +77,7 @@ export default function PlanPage() {
       <main className="flex-1 overflow-auto p-4 md:p-8">
         <div className="max-w-[560px] mx-auto">
           <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Plan a trip</h1>
-          <p className="text-tx2">Step {step + 1} of {STEPS.length} · {STEPS[step][1]}</p>
+          <p className="text-tx2">Step {Math.min(step, STEPS.length - 1) + 1} of {STEPS.length} · {STEPS[Math.min(step, STEPS.length - 1)][1]}</p>
 
           {/* progress */}
           <ol className="flex gap-1.5 mt-3" aria-label="Progress">
@@ -83,13 +93,13 @@ export default function PlanPage() {
               <h2 className="text-xl font-semibold">How would you like to plan?</h2>
               <p className="text-tx2 text-sm">You can change anything after your itinerary is ready.</p>
               <div role="radiogroup" className="flex flex-col gap-2 mt-4">
-                {PLAN_MODES.map(([k, title, desc]) => { const sel = mode[0] === k; return (
-                  <button key={k} type="button" role="radio" aria-checked={sel} onClick={() => setF({ ...f, planningMode: k })} className={`text-left rounded-2xl border p-4 flex gap-3 items-start transition-colors ${sel ? "border-tx bg-bg2" : "border-bd hover:border-tx/30"}`}>
+                {PLAN_PATHS.map(([k, title, desc]) => { const sel = mode[0] === k; return (
+                  <button key={k} type="button" role="radio" aria-checked={sel} onClick={() => setF({ ...f, path: k })} className={`text-left rounded-2xl border p-4 flex gap-3 items-start transition-colors ${sel ? "border-tx bg-bg2" : "border-bd hover:border-tx/30"}`}>
                     <span className={`mt-0.5 w-5 h-5 rounded-full border-2 shrink-0 grid place-items-center ${sel ? "border-tx" : "border-bd"}`}>{sel && <i className="w-2.5 h-2.5 rounded-full bg-tx" />}</span>
                     <span><b className="block">{title}</b><span className="block text-tx2 text-sm mt-0.5">{desc}</span></span>
                   </button>); })}
               </div>
-              {picks.length > 0 && <div className="note !mb-0">{picks.length} place{picks.length > 1 ? "s" : ""} you saved will be included.</div>}
+              {picks.length > 0 && <div className="note !mb-0">{f.path === "Manual" ? `The ${picks.length} place${picks.length > 1 ? "s" : ""} you saved stay in your list. Add them to days from the trip page.` : `${picks.length} place${picks.length > 1 ? "s" : ""} you saved will be included.`}</div>}
             </>}
 
             {key === "where" && <>
@@ -142,20 +152,69 @@ export default function PlanPage() {
               <Field label="Show prices in"><select className="input" value={f.cur} onChange={on("cur")}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
             </>}
 
+            {key === "scope" && <>
+              <h2 className="text-xl font-semibold">Same plan every day?</h2>
+              <p className="text-tx2 text-sm">Next we'll ask a few questions about this trip. Your saved preferences are filled in, so you only change what's different.</p>
+              <div role="radiogroup" className="flex flex-col gap-2 mt-4">
+                {[["trip", "Use the same answers for the whole trip", "Simplest. Every day follows the same preferences."], ["days", "Set some days differently", `After the questions, you can change what you do, the pace and food for any of the ${tripDates.length} days.`]].map(([k, t, d]) => { const sel = (f.scope || "trip") === k; return (
+                  <button key={k} type="button" role="radio" aria-checked={sel} onClick={() => setF({ ...f, scope: k })} className={`text-left rounded-2xl border p-4 ${sel ? "border-tx bg-bg2" : "border-bd hover:border-tx/30"}`}><b className="block">{t}</b><span className="text-tx2 text-sm">{d}</span></button>); })}
+              </div>
+            </>}
+
+            {key.startsWith("pref:") && <>
+              <h2 className="text-xl font-semibold">{SECTIONS[key.slice(5)].heading}</h2>
+              <p className="text-tx2 text-sm">For this trip{f.scope === "days" ? ", unless you change a day later" : ""}.</p>
+              <PrefSection k={key.slice(5)} value={f.tp} onChange={(tp) => setF({ ...f, tp })} />
+              {err.interests && key === "pref:interests" && <p className="text-df text-sm mt-2" role="alert">{err.interests}</p>}
+            </>}
+
+            {key === "days" && <>
+              <h2 className="text-xl font-semibold">Change any day?</h2>
+              <p className="text-tx2 text-sm">Days you don't change follow your trip answers. Stays, budget and needs stay the same for the whole trip.</p>
+              <div className="flex flex-col gap-2 mt-4">
+                {tripDates.map((d, i) => {
+                  const own = f.dayPrefs?.[d], isOpen = openDay === d;
+                  const setDay = (v) => setF({ ...f, dayPrefs: { ...f.dayPrefs, [d]: v } });
+                  const clear = () => { const x = { ...f.dayPrefs }; delete x[d]; setF({ ...f, dayPrefs: x }); setOpenDay(null); };
+                  return (
+                    <div key={d} className={`rounded-2xl border ${isOpen ? "border-tx" : "border-bd"}`}>
+                      <div className="flex items-center justify-between gap-3 p-3">
+                        <span className="min-w-0"><b className="block">Day {i + 1} · {fDate(d)}</b><span className="text-tx2 text-sm block truncate">{own ? DAY_SECTIONS.map((k) => SECTIONS[k].sum(own)).join(" · ") : "Same as the whole trip"}</span></span>
+                        <span className="flex gap-3 shrink-0">
+                          {own && <button type="button" className="text-tx2 text-sm" onClick={clear}>Reset</button>}
+                          <button type="button" className="text-br text-sm font-medium" onClick={() => { if (!own) setDay({ ...f.tp }); setOpenDay(isOpen ? null : d); setOpenSec(null); }}>{isOpen ? "Done" : own ? "Edit" : "Change this day"}</button>
+                        </span>
+                      </div>
+                      {isOpen && own && <div className="px-3 pb-3"><PrefAccordion value={own} onChange={setDay} keys={DAY_SECTIONS} open={openSec} setOpen={setOpenSec} /></div>}
+                    </div>
+                  );
+                })}
+              </div>
+            </>}
+
+            {key === "saved" && <>
+              <h2 className="text-xl font-semibold">We'll use your saved preferences</h2>
+              <p className="text-tx2 text-sm">These come from your profile. You can change them there anytime.</p>
+              <dl className="mt-3">{describePreferences(prefRow || {}).map(([k, v]) => <div key={k} className="row"><dt className="text-tx2">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
+              <button type="button" className="btn-sm mt-4" onClick={() => setF({ ...f, path: "Trip" })}>Answer questions for this trip instead</button>
+            </>}
+
             {key === "review" && <>
               <h2 className="text-xl font-semibold">Ready to go?</h2>
               <Field label="Trip name" error={err.title}><input className={`input ${bad("title")}`} value={f.title} onChange={on("title")} placeholder="e.g. Weekend Heritage Escape" /></Field>
               <dl className="mt-4">
                 {[
-                  ["Planning", mode[1], 0],
-                  ["Destination", dest?.DestinationName, 1],
-                  ["Dates", f.start && f.end ? `${fDate(f.start)} – ${fDate(f.end)} · ${days} day${days > 1 ? "s" : ""}` : "", 1],
-                  ["Travelers", `${f.trav}${f.isGroupTrip ? " · special needs noted" : ""}`, 2],
-                  ["Budget", `₱${Number(f.budget).toLocaleString("en-US")}${cls ? ` · ${cls[0]}` : ""}`, 3],
+                  ["Planning", mode[1], "how"],
+                  ["Destination", dest?.DestinationName, "where"],
+                  ["Dates", f.start && f.end ? `${fDate(f.start)} – ${fDate(f.end)} · ${days} day${days > 1 ? "s" : ""}` : "", "where"],
+                  ["Travelers", `${f.trav}${f.isGroupTrip ? " · special needs noted" : ""}`, "who"],
+                  ["Budget", `₱${Number(f.budget).toLocaleString("en-US")}${cls ? ` · ${cls[0]}` : ""}`, "budget"],
+                  ...(f.path === "Trip" ? [...TRIP_SECTIONS.map((k) => [SECTIONS[k].title, SECTIONS[k].sum(f.tp), `pref:${k}`]), ["Days", f.scope === "days" && dayCount ? `${dayCount} day${dayCount > 1 ? "s" : ""} set differently` : "Same every day", "scope"]] : []),
+                  ...(f.path === "Profile" ? [["Preferences", "Your saved preferences", "saved"]] : []),
                 ].map(([k, v, s]) => (
                   <div key={k} className="row items-center">
                     <dt className="text-tx2">{k}</dt>
-                    <dd className="text-right"><b>{v}</b> <button type="button" className="text-br text-xs font-medium ml-2 hover:underline" onClick={() => setStep(s)}>Edit</button></dd>
+                    <dd className="text-right"><b>{v}</b> <button type="button" className="text-br text-xs font-medium ml-2 hover:underline" onClick={() => goTo(s)}>Edit</button></dd>
                   </div>
                 ))}
               </dl>

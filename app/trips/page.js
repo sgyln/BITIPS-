@@ -50,7 +50,7 @@ export default function TripsPage() {
   const reset = () => { setQ(""); setWhen("All"); setState("All"); setDest("All"); };
 
   const doDel = () => {
-    const prev = del.it.Status; commit((d) => { d.itinerary.find((x) => x.ItineraryID === del.it.ItineraryID).Status = "Deleted"; audit(d, user.UserID, "ITINERARY_DELETED", del.it.ItineraryName); }); setDel(null);
+    const prev = del.it.Status; commit((d) => { d.itinerary.find((x) => x.ItineraryID === del.it.ItineraryID).Status = "Deleted"; audit(d, user.UserID, "ITINERARY_DELETED", `Deleted "${del.it.ItineraryName}"`, "Success", del.it.ItineraryID); }); setDel(null);
     toast("Itinerary deleted", "Undo", () => commit((d) => { d.itinerary.find((x) => x.ItineraryID === del.it.ItineraryID).Status = prev; }));
   };
 
@@ -62,7 +62,7 @@ export default function TripsPage() {
             <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">My Trips</h1>
             <p className="text-tx2">{trips.length} trip{trips.length === 1 ? "" : "s"}</p>
           </div>
-          <button className="btn-p" onClick={() => start(first)}>+ New Trip</button>
+          <div className="flex gap-2"><Link href="/trips/history" className="btn flex items-center">History</Link><button className="btn-p" onClick={() => start(first)}>+ New Trip</button></div>
         </div>
 
         {trips.length > 0 && (

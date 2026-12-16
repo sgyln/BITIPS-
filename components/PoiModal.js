@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
-import PlaceExtras from "@/components/PlaceExtras";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
 import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { destinationOf, fD, fT, place } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
-import ExtLink from "@/components/ExtLink";
 import useStartPlan from "@/components/useStartPlan";
 
 export default function PoiModal({ a, onClose, onPlan }) {
@@ -62,6 +61,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
           <div className="text-df font-semibold text-base">
             {(() => { const t = priceText(a, "activity", fmt, db.system_rule); return t === "Free" ? "Free entry" : t; })()}
           </div>
+          <div className="text-sm mt-1">{ratingLine(db, "activity", a.ActivityID)}</div>
           {a.Description && <p className="text-tx2 mt-2 leading-relaxed">{a.Description}</p>}
           <div className="mt-3 border-t border-bd">
             {[
@@ -75,12 +75,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
               </div>
             ))}
           </div>
-          <PlaceExtras kind="activity" item={a} id={a.ActivityID} />
-          {a.LinkURL && (
-            <div className="mt-3">
-              <ExtLink url={a.LinkURL}>Visit official website / page</ExtLink>
-            </div>
-          )}
+          <PlaceExtras kind="activity" item={a} id={a.ActivityID} place={pl} />
         </div>
       </div>
 

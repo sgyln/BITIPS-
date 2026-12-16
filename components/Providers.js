@@ -144,6 +144,15 @@ export default function Providers({ children }) {
       const { error } = await supabase.auth.updateUser({ password: pw });
       return error ? error.message : null;
     },
+    // Deletes the account on the server (see delete_my_account in migration 0012), then signs out.
+    async deleteAccount() {
+      await flush();
+      const { data, error } = await supabase.rpc("delete_my_account");
+      if (error) return { error: friendly(error) };
+      setNotice(data?.keptBookedTrips ? "Your account was deleted. Booked trips and their payment records are kept without your name, as the law and our booking partners require." : "Your account was deleted.");
+      clear(); await supabase.auth.signOut(); router.replace("/login");
+      return { ok: true };
+    },
     async logout() {
       if (user) await save((d) => audit(d, user.UserID, "LOGOUT", "Signed out"));
       await supabase.auth.signOut(); clear(); router.replace("/login");

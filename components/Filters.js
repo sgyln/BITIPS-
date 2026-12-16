@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ATTRIBUTES } from "@/lib/attributes";
 // Shared filter building blocks so every list in the app filters the same way.
 
 export function SearchBox({ value, onChange, placeholder = "Search...", className = "" }) {
@@ -112,3 +113,31 @@ export function FilterBar({ search, quick, children, pills = [], onClearAll, cou
     </div>
   );
 }
+
+// Feature filters that use the same tag codes as listing details and trip preferences.
+// groups: [[label, [[code, label], ...]], ...]. value: array of codes the listing must all have.
+export function TagFilter({ groups, value, onChange, confirmedOnly, onConfirmedOnly }) {
+  const toggle = (c) => onChange(value.includes(c) ? value.filter((x) => x !== c) : [...value, c]);
+  return (
+    <div className="sm:col-span-2 lg:col-span-4 flex flex-col gap-2.5 pt-1">
+      {groups.map(([g, opts]) => (
+        <div key={g}>
+          <div className="lab text-tx2 mb-1">{g}</div>
+          <div className="flex gap-1.5 flex-wrap">{opts.map(([c, l]) => { const on = value.includes(c); return <button key={c} type="button" aria-pressed={on} onClick={() => toggle(c)} className={`px-3 py-1 text-xs rounded-full font-medium border transition-colors ${on ? "bg-br text-white border-br" : "bg-card border-bd text-tx2 hover:text-tx"}`}>{on ? "✓ " : ""}{l}</button>; })}</div>
+        </div>
+      ))}
+      {onConfirmedOnly && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!confirmedOnly} onChange={(e) => onConfirmedOnly(e.target.checked)} /> Only show confirmed features</label>}
+    </div>
+  );
+}
+export const RATING_OPTS = [["All", "Any rating"], ["3", "3★ and up"], ["4", "4★ and up"], ["4.5", "4.5★ and up"]];
+
+const opts = (...codes) => codes.map((c) => [c, ATTRIBUTES[c].label]);
+const COST = ["Price level", opts("budget_friendly", "mid_range", "high_end")];
+// Which features each tab can filter on. Same codes as listing details and trip preferences.
+export const FEATURES = {
+  Destinations: [["What's there", opts("heritage", "nature", "coastal", "culinary")], COST, ["Access", opts("boat_access")]],
+  Activities: [["Cost", opts("free_entry", "budget_friendly", "mid_range", "high_end")], ["Good for", opts("family_friendly", "pet_friendly", "senior_friendly")], ["Accessibility", opts("wheelchair_accessible")], ["Setting", opts("indoor", "outdoor", "urban", "countryside", "mountain")], ["Intensity", opts("low_intensity", "moderate_intensity", "high_intensity")], ["Booking", opts("reservation_required")]],
+  Stays: [COST, ["Good for", opts("family_friendly", "pet_friendly", "senior_friendly")], ["Accessibility", opts("wheelchair_accessible")], ["Amenities", opts("wifi", "air_conditioned", "parking", "pool", "breakfast_included", "beachfront")]],
+  Dining: [["Dietary", opts("vegan", "vegetarian", "halal", "seafood")], COST, ["Good for", opts("family_friendly")], ["Atmosphere", opts("quiet", "romantic", "social", "lively", "relaxing")]],
+};

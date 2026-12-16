@@ -6,6 +6,15 @@ import { Ends } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { catalog, computeBudget, daysBetween, generate, minFeasible, place } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
+import { prefToRow } from "@/lib/consts";
+import { dayFields } from "@/lib/preferences";
+
+// Turns the planner's answers into the stored shape. A day keeps only what differs from the trip answers.
+const tripRow = (tp) => (tp ? prefToRow(tp) : {});
+const dayRows = (draft) => {
+  const base = dayFields(tripRow(draft.tp));
+  return Object.fromEntries(Object.entries(draft.dayPrefs || {}).map(([d, v]) => [d, Object.fromEntries(Object.entries(dayFields(prefToRow(v))).filter(([k, x]) => base[k] !== x))]).filter(([, o]) => Object.keys(o).length));
+};
 
 const STEPS = ["Sourcing catalog records from curated pilot database…", "Querying the mock provider for availability…", "Checking opening hours and sequencing time blocks…", "Balancing cumulative line items against budget ceiling…"];
 export default function BuildingPage() {
@@ -23,9 +32,11 @@ export default function BuildingPage() {
       const min = minFeasible(db, draft.destId, dates.length, draft.trav);
       if (draft.budget < min) return setStop({ type: "infeasible", min });
       const refs = refsFor(db, dest.Region, dates), q = await queryProvider(refs, { outage: failProvider.current });
-      const res = commit((d) => { const id = generate(d, { userId: user.UserID, destId: draft.destId, title: draft.title, origin: draft.origin, start: draft.start, end: draft.end, trav: draft.trav, budget: draft.budget, cur: draft.cur, planningMode: draft.planningMode, isGroupTrip: draft.isGroupTrip, travelers: draft.travelers, picks, avail: storeAvailability(d, refs, q) }); return { id, deficit: computeBudget(d, id).deficit, missed: picks.filter((a) => !d.itinerary_item.some((i) => i.ItineraryID === id && i.ActivityID === a)).map((a) => d.activity.find((x) => x.ActivityID === a)?.ActivityName) }; });
+      const warnings = [], useTrip = draft.path === "Trip";
+      const res = commit((d) => { const id = generate(d, { prefSource: useTrip ? "Trip" : "Profile", tripPrefs: useTrip ? tripRow(draft.tp) : null, dayPrefs: useTrip ? dayRows(draft) : {}, warnings, userId: user.UserID, destId: draft.destId, title: draft.title, origin: draft.origin, start: draft.start, end: draft.end, trav: draft.trav, budget: draft.budget, cur: draft.cur, planningMode: draft.planningMode, isGroupTrip: draft.isGroupTrip, travelers: draft.travelers, picks, avail: storeAvailability(d, refs, q) }); return { id, deficit: computeBudget(d, id).deficit, missed: picks.filter((a) => !d.itinerary_item.some((i) => i.ItineraryID === id && i.ActivityID === a)).map((a) => d.activity.find((x) => x.ActivityID === a)?.ActivityName) }; });
       setPicks([]); setDraft(null); r.replace(`/trips/${res.id}`);
       if (res.deficit > 0 && prefRow?.NotifyBudgetAlerts !== false) toast("Budget alert: this plan is over budget. Open the deficit chip to review adjustments.");
+      if (warnings.length) toast(warnings.join(" "));
       if (res.missed.length) toast(`Couldn't fit: ${res.missed.join(", ")} (opening hours or travel time).`);
       else if (!q.live) toast("Provider unavailable. Used cached records and catalog data.");
     })();

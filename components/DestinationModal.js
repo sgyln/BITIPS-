@@ -7,7 +7,7 @@ import { activeActivities, destinationOf } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
 import { cleanDescription } from "@/lib/catalog";
 import useStartPlan from "@/components/useStartPlan";
-import ExtLink from "@/components/ExtLink";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
 import PoiModal from "@/components/PoiModal";
 
 export default function DestinationModal({ d, onClose }) {
@@ -30,21 +30,8 @@ export default function DestinationModal({ d, onClose }) {
         <p className="mt-3 text-tx leading-relaxed">
           {cleanDescription(d) || "Explore curated activities, stays, and dining in this destination."}
         </p>
-        {d.LinkURL && (
-          <div className="mt-2 mb-1">
-            <ExtLink url={d.LinkURL}>Visit website / page</ExtLink>
-          </div>
-        )}
-        <div className="mt-2 border-t border-bd">
-          {[
-            ["Access", d.Accessibility || "Road"],
-          ].map(([a, b]) => (
-            <div key={a} className="row">
-              <span className="text-tx2">{a}</span>
-              <b className="text-right">{b}</b>
-            </div>
-          ))}
-        </div>
+        <div className="text-sm mt-1">{ratingLine(db, "destination", d.DestinationID)}</div>
+        <PlaceExtras kind="destination" item={d} id={d.DestinationID} place={d} />
 
         {here.length > 0 && (
           <div className="mt-4">

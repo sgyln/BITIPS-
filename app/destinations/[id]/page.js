@@ -7,9 +7,10 @@ import MapView from "@/components/MapView";
 import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
-import ExtLink from "@/components/ExtLink";
-import { Icon, Thumb, onActivate } from "@/components/ui";
-import { Chips, DURATIONS, EmptyResults, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
+import { Ends, Icon, Modal, Thumb, onActivate } from "@/components/ui";
+import { Chips, DURATIONS, EmptyResults, FEATURES, FilterBar, PRICE_OPTS, RATING_OPTS, SearchBox, Select, TagFilter, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
+import { ATTRIBUTES, hasAll, reviewStats } from "@/lib/attributes";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { activeActivities, catalog, destinationEstimate, destinationOf, fD, fT, isMain, place } from "@/lib/engine";
@@ -25,7 +26,8 @@ export default function DestinationDetailPage() {
 
   const [tab, setTabRaw] = useState("Overview");
   const [fq, setFq] = useState(""), [fType, setFType] = useState("All"), [fPrice, setFPrice] = useState("All"), [fSort, setFSort] = useState("rec"), [fExtra, setFExtra] = useState("All");
-  const resetF = () => { setFq(""); setFType("All"); setFPrice("All"); setFExtra("All"); };
+  const [tags, setTags] = useState([]), [confirmedOnly, setConfirmedOnly] = useState(false), [minStars, setMinStars] = useState("All"), [selTr, setSelTr] = useState(null);
+  const resetF = () => { setFq(""); setFType("All"); setFPrice("All"); setFExtra("All"); setTags([]); setMinStars("All"); setConfirmedOnly(false); };
   const setTab = (t) => { setTabRaw(t); resetF(); setFSort("rec"); };
   const [selPoi, setSelPoi] = useState(null);
   const [selItem, setSelItem] = useState(null);
@@ -66,16 +68,19 @@ export default function DestinationDetailPage() {
   const { main, acts, stays, meals, transports, bench, nearby } = data;
   const fs = fq.trim().toLowerCase();
   const txt = (...parts) => !fs || parts.join(" ").toLowerCase().includes(fs);
-  const fActs = sortBy(acts.filter((a) => (fType === "All" || a.ActivityType === fType) && matchPrice(fPrice, a.ActivityCost) && matchDuration(fExtra, a.Duration) && txt(a.ActivityName, a.Description, place(db, a.DestinationID)?.DestinationName)), fSort, (a) => a.ActivityCost, (a) => a.ActivityName);
-  const fStays = sortBy(stays.filter((x) => (fType === "All" || x.AccommodationType === fType) && matchPrice(fPrice, x.PricePerNight) && (fExtra === "All" || (x.Rating || 0) >= Number(fExtra)) && txt(x.AccommodationName, x.Address, place(db, x.DestinationID)?.DestinationName)), fSort, (x) => x.PricePerNight, (x) => x.AccommodationName, (x) => x.Rating);
-  const fMeals = sortBy(meals.filter((x) => (fType === "All" || x.MealType === fType) && matchPrice(fPrice, x.Price) && (fExtra === "All" || x.Cuisine === fExtra) && txt(x.MealName, x.Description, x.Cuisine)), fSort, (x) => x.Price, (x) => x.MealName);
-  const fTrans = sortBy(transports.filter((x) => (fType === "All" || x.TransportType === fType) && txt(x.TransportType, x.RouteDescription, x.ProviderName)), fSort, (x) => x.Fare, (x) => x.TransportType);
+  // Feature tags and real traveler ratings, the same as on Browse.
+  const ok = (kind, row, id) => hasAll(db, kind, row, tags, { confirmedOnly }) && (minStars === "All" || (reviewStats(db, kind, id).avg || 0) >= Number(minStars));
+  const avgOf = (kind, id) => reviewStats(db, kind, id).avg || 0;
+  const fActs = sortBy(acts.filter((a) => (fType === "All" || a.ActivityType === fType) && matchPrice(fPrice, a.ActivityCost) && matchDuration(fExtra, a.Duration) && ok("activity", a, a.ActivityID) && txt(a.ActivityName, a.Description, place(db, a.DestinationID)?.DestinationName)), fSort, (a) => a.ActivityCost, (a) => a.ActivityName, (a) => avgOf("activity", a.ActivityID));
+  const fStays = sortBy(stays.filter((x) => (fType === "All" || x.AccommodationType === fType) && matchPrice(fPrice, x.PricePerNight) && ok("lodging", x, x.AccommodationID) && txt(x.AccommodationName, x.Address, place(db, x.DestinationID)?.DestinationName)), fSort, (x) => x.PricePerNight, (x) => x.AccommodationName, (x) => avgOf("lodging", x.AccommodationID));
+  const fMeals = sortBy(meals.filter((x) => (fType === "All" || x.MealType === fType) && matchPrice(fPrice, x.Price) && (fExtra === "All" || x.Cuisine === fExtra) && ok("meal", x, x.MealID) && txt(x.MealName, x.Description, x.Cuisine)), fSort, (x) => x.Price, (x) => x.MealName, (x) => avgOf("meal", x.MealID));
+  const fTrans = sortBy(transports.filter((x) => (fType === "All" || x.TransportType === fType) && (minStars === "All" || avgOf("transport", x.TransportID) >= Number(minStars)) && txt(x.TransportType, x.RouteDescription, x.ProviderName)), fSort, (x) => x.Fare, (x) => x.TransportType, (x) => avgOf("transport", x.TransportID));
   const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort();
   const cnt = (arr, key) => (t) => [t, t, t === "All" ? arr.length : arr.filter((x) => x[key] === t).length];
   const FCFG = {
-    Activities: { ph: "Search activities...", types: ["All", ...uniq(acts.map((a) => a.ActivityType))].map(cnt(acts, "ActivityType")), extra: DURATIONS, extraLabel: "Length", n: fActs.length, noun: ["activity", "activities"] },
-    Stays: { ph: "Search stays or addresses...", types: ["All", ...uniq(stays.map((x) => x.AccommodationType))].map(cnt(stays, "AccommodationType")), extra: [["All", "Any rating"], ["3", "3★ and up"], ["4", "4★ and up"], ["4.5", "4.5★ and up"]], extraLabel: "Rating", n: fStays.length, noun: "stay", rating: true },
-    Dining: { ph: "Search dishes or cuisine...", types: ["All", ...uniq(meals.map((x) => x.MealType))].map(cnt(meals, "MealType")), extra: [["All", "Any cuisine"], ...uniq(meals.map((x) => x.Cuisine)).map((c) => [c, c])], extraLabel: "Cuisine", n: fMeals.length, noun: "option" },
+    Activities: { ph: "Search activities...", types: ["All", ...uniq(acts.map((a) => a.ActivityType))].map(cnt(acts, "ActivityType")), extra: DURATIONS, extraLabel: "Length", n: fActs.length, noun: ["activity", "activities"], features: FEATURES.Activities },
+    Stays: { ph: "Search stays or addresses...", types: ["All", ...uniq(stays.map((x) => x.AccommodationType))].map(cnt(stays, "AccommodationType")), n: fStays.length, noun: "stay", features: FEATURES.Stays },
+    Dining: { ph: "Search dishes or cuisine...", types: ["All", ...uniq(meals.map((x) => x.MealType))].map(cnt(meals, "MealType")), extra: [["All", "Any cuisine"], ...uniq(meals.map((x) => x.Cuisine)).map((c) => [c, c])], extraLabel: "Cuisine", n: fMeals.length, noun: "option", features: FEATURES.Dining },
     Transport: { ph: "Search routes or providers...", types: ["All", ...uniq(transports.map((x) => x.TransportType))].map(cnt(transports, "TransportType")), n: fTrans.length, noun: "option", noPrice: true },
   }[tab];
   const fPills = FCFG ? [
@@ -83,6 +88,8 @@ export default function DestinationDetailPage() {
     fType !== "All" && { key: "t", label: fType, clear: () => setFType("All") },
     fPrice !== "All" && { key: "p", label: priceLabel(fPrice, fmt), clear: () => setFPrice("All") },
     fExtra !== "All" && FCFG.extra && { key: "e", label: FCFG.extra.find(([v]) => v === fExtra)?.[1], clear: () => setFExtra("All") },
+    minStars !== "All" && { key: "s", label: RATING_OPTS.find(([v]) => v === minStars)?.[1], clear: () => setMinStars("All") },
+    ...tags.map((c) => ({ key: `t:${c}`, label: ATTRIBUTES[c]?.label || c, clear: () => setTags(tags.filter((x) => x !== c)) })),
   ].filter(Boolean) : [];
   const cleanDesc = cleanDescription(dest);
   const mapStops = nearby.map((d) => ({ id: d.DestinationID, lat: d.Latitude, lng: d.Longitude, name: d.DestinationName }));
@@ -197,12 +204,14 @@ export default function DestinationDetailPage() {
             <FilterBar
               search={<SearchBox value={fq} onChange={setFq} placeholder={FCFG.ph} />}
               quick={FCFG.types.length > 2 && <Chips small options={FCFG.types.map(([v, l]) => [v, v === "All" ? "All types" : l])} value={fType} onChange={setFType} />}
-              advancedCount={[FCFG.noPrice ? "All" : fPrice, FCFG.extra ? fExtra : "All"].filter((x) => x !== "All").length + (fSort !== "rec" ? 1 : 0)}
+              advancedCount={[FCFG.noPrice ? "All" : fPrice, FCFG.extra ? fExtra : "All", minStars].filter((x) => x !== "All").length + tags.length + (fSort !== "rec" ? 1 : 0)}
               pills={fPills.filter((p) => p.key !== "q" && p.key !== "t")} onClearAll={resetF}
             >
               {!FCFG.noPrice && <Select label="Price" value={fPrice} onChange={setFPrice} options={PRICE_OPTS(fmt)} />}
               {FCFG.extra && <Select label={FCFG.extraLabel} value={fExtra} onChange={setFExtra} options={FCFG.extra} />}
-              <Select label="Sort" value={fSort} onChange={setFSort} options={[["rec", "Recommended"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"], ...(FCFG.rating ? [["rating", "Highest rated"]] : [])]} />
+              <Select label="Traveler rating" value={minStars} onChange={setMinStars} options={RATING_OPTS} />
+              <Select label="Sort" value={fSort} onChange={setFSort} options={[["rec", "Recommended"], ["rating", "Traveler rating"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"]]} />
+              {FCFG.features && <TagFilter groups={FCFG.features} value={tags} onChange={setTags} confirmedOnly={confirmedOnly} onConfirmedOnly={setConfirmedOnly} />}
             </FilterBar>
           )}
 
@@ -215,11 +224,8 @@ export default function DestinationDetailPage() {
                   <p className="text-tx2 leading-relaxed">
                     {cleanDesc || "Discover curated activities, local dining, and budget-friendly stays in this destination."}
                   </p>
-                  {dest.LinkURL && (
-                    <div className="mt-3">
-                      <ExtLink url={dest.LinkURL}>Visit destination website</ExtLink>
-                    </div>
-                  )}
+                  <div className="text-sm mt-2">{ratingLine(db, "destination", dest.DestinationID)}</div>
+                  <PlaceExtras kind="destination" item={dest} id={dest.DestinationID} place={dest} />
                 </div>
 
                 {acts.length > 0 && (
@@ -418,15 +424,16 @@ export default function DestinationDetailPage() {
             fTrans.length ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {fTrans.map((t) => (
-                  <div key={t.TransportID} className="box flex items-center justify-between gap-3">
+                  <button type="button" key={t.TransportID} onClick={() => setSelTr(t)} className="box card-hover text-left flex items-center justify-between gap-3">
                     <div>
                       <div className="font-semibold">{t.TransportType}</div>
                       <div className="lab text-tx2">{t.RouteDescription || place(db, t.DestinationID)?.DestinationName || dest.Region}</div>
+                      <div className="lab text-tx2">{ratingLine(db, "transport", t.TransportID)} · Details →</div>
                     </div>
                     <div className="text-right">
                       <div className="font-semibold text-br">{priceText(t, "transport", fmt, db.system_rule)}</div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             ) : (
@@ -438,6 +445,13 @@ export default function DestinationDetailPage() {
       </main>
 
       {selPoi && <PoiModal a={selPoi} onClose={() => setSelPoi(null)} />}
+      {selTr && <Modal onClose={() => setSelTr(null)}>
+        <span className="badge bg-af text-br">{selTr.TransportType}</span>
+        <h2 className="text-[22px] font-semibold mt-1">{selTr.RouteDescription || `${selTr.TransportType} in ${dest.Region}`}</h2>
+        <dl className="mt-2 text-sm">{[["Operator", selTr.ProviderName || "Not listed yet"], ["Fare", priceText(selTr, "transport", fmt, db.system_rule)], ["Travel time", selTr.EstimatedDuration ? fD(selTr.EstimatedDuration) : "Not listed yet"]].map(([k, v]) => <div key={k} className="row"><dt className="text-tx2">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
+        <PlaceExtras kind="transport" item={selTr} id={selTr.TransportID} place={place(db, selTr.DestinationID)} />
+        <Ends><button className="btn" onClick={() => setSelTr(null)}>Close</button></Ends>
+      </Modal>}
       {selItem && <CatalogItemModal kind={selItem.kind} item={selItem.item} onClose={() => setSelItem(null)} />}
     </Shell>
   );

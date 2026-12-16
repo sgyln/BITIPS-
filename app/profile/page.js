@@ -33,7 +33,7 @@ export default function ProfilePage() {
             <div className="box flex flex-col gap-2"><b>Account</b><button className="btn" onClick={() => setM("edit")}>Edit profile</button><button className="btn" onClick={() => r.push("/settings")}>Settings</button><button className="btn" onClick={() => setM("out")}>Sign out</button></div>
           </div>
           <div className="flex flex-col gap-4">
-            <div className="box"><b>Travel Preferences</b><PrefsForm value={p} onChange={setP} destinations={mainDestinations(db).map((d) => d.DestinationName)} /><Ends><button className="btn-p" onClick={() => { if (!p.interests.length) return toast("Pick at least one interest"); savePrefs(p); toast("Preferences saved"); }}>Save preferences</button></Ends></div>
+            <div className="box"><b>Default travel preferences</b><p className="text-tx2 text-sm">Used when you plan with your saved preferences, and as the starting answers when you plan a trip with its own questions.</p><PrefsForm value={p} onChange={setP} destinations={mainDestinations(db).map((d) => d.DestinationName)} /><Ends><button className="btn-p" onClick={() => { if (!p.interests.length) return toast("Pick at least one interest"); savePrefs(p); toast("Preferences saved"); }}>Save preferences</button></Ends></div>
             <div className="box"><b>Recent Itineraries</b>{trips.slice(0, 3).map((t) => <div key={t.ItineraryID} className="row items-center"><span>{t.ItineraryName}<br /><span className="lab text-tx2">{dateRange(t.StartDate, t.EndDate)}</span></span><Link href={`/trips/${t.ItineraryID}`} className="text-br font-medium">Open →</Link></div>)}{!trips.length && <div className="text-tx2 mt-2">Nothing yet.</div>}</div>
           </div>
         </div>
