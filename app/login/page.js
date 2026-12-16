@@ -114,7 +114,7 @@ export default function LoginPage() {
 
   return (
     <div className="grid lg:grid-cols-2 min-h-screen">
-      <div className="hidden lg:flex bg-bg2 px-20 py-16 flex-col gap-5 justify-center">
+      <div className="hidden lg:flex bg-bg2 fx-hero-glow px-20 py-16 flex-col gap-5 justify-center">
         <Logo size={72} />
         <h2 className="text-[40px] leading-[48px] tracking-[-1px] font-semibold max-w-[460px]">
           Plan trips that fit your budget.
@@ -143,7 +143,7 @@ export default function LoginPage() {
               </div>
               <div className="h-1.5 w-full bg-bg2 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-tx rounded-full transition-all duration-300"
+                  className="h-full fx-progress rounded-full transition-all duration-300"
                   style={{ width: `${((step + 1) / REG_STEPS.length) * 100}%` }}
                 />
               </div>
@@ -166,7 +166,7 @@ export default function LoginPage() {
 
           {/* Register: Step-by-step frames */}
           {up ? (
-            <div className="mt-4">
+            <div key={step} className="mt-4 fx-frame-enter">
               {step === 0 && (
                 <div className="flex flex-col gap-1">
                   <Field label="First name" error={err.first}>

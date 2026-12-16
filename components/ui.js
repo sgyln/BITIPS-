@@ -43,8 +43,8 @@ export function Modal({ children, onClose, dark, wide }) {
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return (
-    <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`relative bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 shadow-xl ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>
+    <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 backdrop-blur-[3px] ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`fx-modal-pop relative bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 shadow-xl ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>
         <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full grid place-items-center text-tx2 hover:bg-bg2 hover:text-tx transition-colors text-lg leading-none">✕</button>
         {children}
       </div>

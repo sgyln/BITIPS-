@@ -86,7 +86,7 @@ export default function MapPage() {
               className="w-full h-full"
             />
             {preview && !chosen && (
-              <div className="absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[340px] z-[500] bg-card border border-bd rounded-2xl p-3.5 shadow-lg flex items-center gap-3">
+              <div className="fx-glass fx-frame-enter absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[340px] z-[500] border border-bd rounded-2xl p-3.5 shadow-lg flex items-center gap-3">
                 <Thumb src={preview.ImageURL} alt={preview.DestinationName} size={52} />
                 <div className="flex-1 min-w-0">
                   <div className="font-semibold truncate">{preview.DestinationName}</div>

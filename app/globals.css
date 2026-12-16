@@ -7,25 +7,140 @@
   body { @apply bg-bg text-tx text-sm leading-5; }
   button { @apply cursor-pointer disabled:cursor-default disabled:opacity-50; }
 }
+
 @layer components {
   .lab { @apply text-[11px] leading-4 font-medium tracking-[.5px]; }
-  .btn { @apply h-10 px-6 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-colors hover:bg-bg2; }
-  .btn-sm { @apply h-8 px-4 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-colors hover:bg-bg2; }
-  .btn-p { @apply h-12 px-8 rounded-full bg-tx border border-tx text-white font-semibold whitespace-nowrap transition-opacity hover:opacity-90; }
-  .chip { @apply px-3.5 py-2 rounded-full border border-bd bg-card font-semibold transition-colors hover:bg-bg2; }
-  .chip-on { @apply bg-tx border-tx text-white hover:bg-tx; }
+  .btn {
+    @apply h-10 px-6 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-all duration-200 hover:bg-bg2 hover:border-tx/30 active:scale-[0.97];
+  }
+  .btn-sm {
+    @apply h-8 px-4 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-all duration-200 hover:bg-bg2 hover:border-tx/30 active:scale-[0.97];
+  }
+  .btn-p {
+    @apply relative overflow-hidden h-12 px-8 rounded-full bg-tx border border-tx text-white font-semibold whitespace-nowrap transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:scale-[0.98];
+  }
+  .btn-p::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.2) 50%, transparent 75%);
+    transform: translateX(-120%);
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .btn-p:hover:not(:disabled)::after {
+    transform: translateX(120%);
+  }
+  .chip {
+    @apply px-3.5 py-2 rounded-full border border-bd bg-card font-semibold transition-all duration-200 hover:bg-bg2 hover:border-tx/30 active:scale-[0.96];
+  }
+  .chip-on {
+    @apply bg-tx border-tx text-white shadow-sm hover:bg-tx hover:border-tx;
+  }
   .box { @apply bg-card border border-bd rounded-[20px] p-5; }
-  .card-hover { @apply bg-card border border-bd rounded-[20px] transition-all duration-150 hover:border-tx/30 hover:shadow-md; }
-  .input { @apply w-full h-12 rounded-xl border border-bd px-3.5 bg-white outline-none focus:border-tx; }
+
+  /* Card lift + soft glow + image zoom */
+  .card-hover {
+    @apply bg-card border border-bd rounded-[20px] transition-all duration-300;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card-hover:hover {
+    transform: translateY(-4px);
+    border-color: rgba(25, 22, 20, 0.28);
+    box-shadow: 0 14px 28px -12px rgba(25, 22, 20, 0.14), 0 4px 10px -4px rgba(25, 22, 20, 0.06);
+  }
+  .fx-img-zoom {
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .card-hover:hover .fx-img-zoom {
+    transform: scale(1.06);
+  }
+
+  /* Glassmorphism surfaces */
+  .fx-glass {
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+  }
+  .fx-glass-dark {
+    background: rgba(25, 22, 20, 0.86);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+  }
+
+  /* Frame & Modal entrance animations */
+  .fx-frame-enter {
+    animation: fxFadeSlideUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .fx-modal-pop {
+    animation: fxModalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Animated progress shimmer */
+  .fx-progress {
+    background: linear-gradient(90deg, #191614 0%, #3d6473 50%, #191614 100%);
+    background-size: 200% 100%;
+    animation: fxShimmer 2.8s linear infinite;
+  }
+
+  /* Subtle hero ambient glow */
+  .fx-hero-glow {
+    position: relative;
+    overflow: hidden;
+  }
+  .fx-hero-glow::before {
+    content: "";
+    position: absolute;
+    top: -40%;
+    right: -10%;
+    width: 420px;
+    height: 420px;
+    border-radius: 9999px;
+    background: radial-gradient(circle, rgba(245, 158, 11, 0.16), transparent 65%);
+    animation: fxFloat 9s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .input { @apply w-full h-12 rounded-xl border border-bd px-3.5 bg-white outline-none transition-colors focus:border-tx; }
   .badge { @apply inline-block px-2.5 py-[3px] rounded-full text-[11px] leading-4 font-medium tracking-[.5px]; }
   .note { @apply bg-bg2 rounded-xl px-3.5 py-2.5 my-3 text-tx2; }
   .note-w { @apply bg-ebg text-efg; }
   .row { @apply flex justify-between gap-3 py-2.5 border-b border-bd; }
-  .opt { @apply flex w-full min-h-12 items-center justify-between gap-2.5 px-3.5 py-2 border border-bd rounded-xl mt-2 bg-white text-left; }
+  .opt { @apply flex w-full min-h-12 items-center justify-between gap-2.5 px-3.5 py-2 border border-bd rounded-xl mt-2 bg-white text-left transition-colors hover:bg-bg2/60; }
   .spin { @apply w-14 h-14 mx-auto rounded-full border-[5px] border-bd border-t-br animate-spin; }
   .th { @apply text-left lab text-tx2 px-3 py-2 border-b border-bd whitespace-nowrap; }
   .td { @apply px-3 py-2.5 border-b border-bd align-top; }
 }
+
+@keyframes fxFadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fxModalPop {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes fxShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes fxFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-20px, 16px) scale(1.06); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-frame-enter, .fx-modal-pop, .fx-progress, .fx-hero-glow::before {
+    animation: none !important;
+  }
+  .card-hover, .fx-img-zoom, .btn-p::after {
+    transition: none !important;
+  }
+}
+
 .leaflet-container { font-family: inherit; }
 .pin-pick { background: #3d6473; }
 .pin { background: #e8592a; color: #fff; border: 3px solid #fff; border-radius: 9999px; width: 30px; height: 30px; display: grid; place-items: center; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }

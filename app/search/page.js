@@ -277,13 +277,15 @@ export default function BrowsePage() {
                       onClick={() => r.push(`/destinations/${d.DestinationID}`)}
                       className="card-hover overflow-hidden flex flex-col text-left"
                     >
-                      {d.ImageURL ? (
-                        <img src={d.ImageURL} alt={d.DestinationName} className="h-[140px] w-full object-cover" />
-                      ) : (
-                        <div className="h-[140px] bg-bg2 grid place-items-center">
-                          <Icon t="Map" size={44} />
-                        </div>
-                      )}
+                      <div className="h-[140px] w-full overflow-hidden">
+                        {d.ImageURL ? (
+                          <img src={d.ImageURL} alt={d.DestinationName} className="h-full w-full object-cover fx-img-zoom" />
+                        ) : (
+                          <div className="h-full bg-bg2 grid place-items-center fx-img-zoom">
+                            <Icon t="Map" size={44} />
+                          </div>
+                        )}
+                      </div>
                       <div className="p-4 flex-1 flex flex-col gap-1.5 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="lab text-tx2 truncate">{[d.City, d.Region].filter(Boolean).join(" · ")}</span>

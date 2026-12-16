@@ -16,8 +16,8 @@ export default function QueuedBar({ defaultDestId }) {
     mainDestinations(db).find((d) => d.Status === "Active")?.DestinationID;
 
   return (
-    <div className="sticky bottom-3 z-30 mx-auto max-w-[1120px] px-4 md:px-8 pointer-events-none">
-      <div className="pointer-events-auto bg-tx text-white rounded-2xl px-4 py-3 shadow-lg flex flex-wrap items-center justify-between gap-3">
+    <div className="sticky bottom-3 z-30 mx-auto max-w-[1120px] px-4 md:px-8 pointer-events-none fx-frame-enter">
+      <div className="pointer-events-auto fx-glass-dark text-white rounded-2xl px-4 py-3 shadow-lg border border-white/10 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-7 h-7 rounded-full bg-hi text-tx font-semibold grid place-items-center text-xs shrink-0">
             {picks.length}

@@ -182,7 +182,7 @@ export default function DestinationDetailPage() {
 
           {/* Overview Tab */}
           {tab === "Overview" && (
-            <div className="grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
+            <div key="Overview" className="fx-frame-enter grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
               <div className="flex flex-col gap-4">
                 <div className="box">
                   <h2 className="text-lg font-semibold mb-2">About {dest.DestinationName}</h2>
@@ -269,13 +269,15 @@ export default function DestinationDetailPage() {
                       onKeyDown={(e) => e.key === "Enter" && setSelPoi(a)}
                       className="card-hover overflow-hidden flex flex-col cursor-pointer text-left"
                     >
-                      {a.ImageURL || pl?.ImageURL ? (
-                        <img src={a.ImageURL || pl.ImageURL} alt={a.ActivityName} className="h-[150px] w-full object-cover" />
-                      ) : (
-                        <div className="h-[150px] bg-bg2 grid place-items-center">
-                          <Icon t={a.ActivityType} size={48} />
-                        </div>
-                      )}
+                      <div className="h-[150px] w-full overflow-hidden">
+                        {a.ImageURL || pl?.ImageURL ? (
+                          <img src={a.ImageURL || pl.ImageURL} alt={a.ActivityName} className="h-full w-full object-cover fx-img-zoom" />
+                        ) : (
+                          <div className="h-full bg-bg2 grid place-items-center fx-img-zoom">
+                            <Icon t={a.ActivityType} size={48} />
+                          </div>
+                        )}
+                      </div>
                       <div className="p-4 flex-1 flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="badge bg-af text-br">{a.ActivityType}</span>

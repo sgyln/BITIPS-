@@ -94,11 +94,12 @@ export default function OnboardingPage() {
 
         <div className="h-1.5 w-full bg-bg2 rounded-full overflow-hidden mb-7">
           <div
-            className="h-full bg-tx rounded-full transition-all duration-300"
+            className="h-full fx-progress rounded-full transition-all duration-300"
             style={{ width: `${pct}%` }}
           />
         </div>
 
+        <div key={step} className="fx-frame-enter">
         <h1 className="text-[26px] leading-8 font-semibold tracking-[-.5px]">
           {FRAMES[step].title}
         </h1>
@@ -253,6 +254,7 @@ export default function OnboardingPage() {
         )}
 
         {/* Footer Actions */}
+        </div>
         <div className="flex items-center justify-between gap-3 mt-8 pt-5 border-t border-bd">
           {step > 0 ? (
             <button type="button" onClick={() => setStep((s) => s - 1)} className="btn h-12 px-6">

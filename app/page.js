@@ -98,7 +98,7 @@ export default function ExplorePage() {
       <main className="flex-1 overflow-auto">
         {/* Hero */}
         <div
-          className="px-5 pt-10 md:px-16 md:pt-14 pb-12 text-white"
+          className="fx-hero-glow px-5 pt-10 md:px-16 md:pt-14 pb-12 text-white"
           style={{
             background:
               "radial-gradient(circle at 80% 20%,rgba(255,255,255,.08),transparent 40%),linear-gradient(135deg,#4a3526,#2a1f17 60%,#5a4130)",
@@ -252,13 +252,15 @@ export default function ExplorePage() {
                     onKeyDown={(e) => e.key === "Enter" && r.push(`/destinations/${d.DestinationID}`)}
                     className="card-hover overflow-hidden text-left cursor-pointer flex flex-col"
                   >
-                    {d.ImageURL ? (
-                      <img src={d.ImageURL} alt={d.DestinationName} className="h-[175px] w-full object-cover" />
-                    ) : (
-                      <div className="h-[175px] grid place-items-center" style={{ background: BG[i % 3] }}>
-                        <Icon t={["Heritage", "Heritage", "Nature"][i % 3]} size={72} color="rgba(255,255,255,.85)" />
-                      </div>
-                    )}
+                    <div className="h-[175px] w-full overflow-hidden">
+                      {d.ImageURL ? (
+                        <img src={d.ImageURL} alt={d.DestinationName} className="h-full w-full object-cover fx-img-zoom" />
+                      ) : (
+                        <div className="h-full grid place-items-center fx-img-zoom" style={{ background: BG[i % 3] }}>
+                          <Icon t={["Heritage", "Heritage", "Nature"][i % 3]} size={72} color="rgba(255,255,255,.85)" />
+                        </div>
+                      )}
+                    </div>
                     <div className="p-4 flex-1 flex flex-col gap-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <b className="text-base">{d.DestinationName}</b>
