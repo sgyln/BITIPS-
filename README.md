@@ -35,6 +35,9 @@ Apply `0008_catalog_hierarchy.sql`, `0009_pricing_units.sql` and `0010_admin_aut
 - **One traveler catalog:** `lib/catalog.js` decides which rows travelers see and why the rest are hidden. Explore, Browse, destination pages, the planner and the admin "Travelers see" column all use it.
 - **Admin checks in the database:** catalog, price, role, account status, verification and rule changes are written to the audit log by triggers, so the browser can't skip or forge them. Rules are validated in the database too.
 
+### Master dataset update (migration 0011)
+`0011_load_master_dataset.sql` loads the reviewed master dataset of December 2026 (`BITIPS_DATASET/master_dataset_clean_2026-12-16.json`). It matches rows by name and place, never deletes, and can be run again safely. `BITIPS_DATASET/DATA_QUALITY_REPORT_2026-12-16.md` lists what was corrected, what is still unconfirmed (stored as `VerificationStatus = 'Pending'`) and what was left out.
+
 ## Traceability to the document
 | Document | Implementation |
 |---|---|
