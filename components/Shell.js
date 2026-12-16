@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { Icon, Logo } from "@/components/ui";
+import { HelpModal } from "@/components/Guide";
 
 // Grouped by what the traveler is doing: discovering places, planning trips, or managing their account.
 const GROUPS = [
@@ -10,6 +12,7 @@ const GROUPS = [
 ];
 
 export default function Shell({ active, children, banner }) {
+  const [help, setHelp] = useState(false);
   return (
     <div className="flex flex-col-reverse md:flex-row h-dvh">
       <nav className="w-full md:w-20 shrink-0 bg-bg2 border-t md:border-t-0 md:border-r border-bd flex md:flex-col items-center justify-around md:justify-start gap-1 md:gap-3 py-2 md:py-6 px-1">
@@ -34,7 +37,12 @@ export default function Shell({ active, children, banner }) {
             ))}
           </div>
         ))}
+        <button type="button" onClick={() => setHelp(true)} className="hidden md:flex flex-col items-center gap-1 lab text-tx2 hover:text-tx" title="How BITIPS works">
+          <span className="w-8 h-8 rounded-full border border-bd grid place-items-center font-semibold">?</span>
+          <span className="text-[11px]">Help</span>
+        </button>
       </nav>
+      {help && <HelpModal onClose={() => setHelp(false)} />}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">{banner}{children}</div>
     </div>
   );

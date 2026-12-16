@@ -10,6 +10,7 @@ import TransportGuide from "@/components/TransportGuide";
 import ExtLink from "@/components/ExtLink";
 import { Ends, Icon, Modal, Thumb } from "@/components/ui";
 import { Chips, EmptyResults, PRICE_OPTS, SearchBox, Select, matchPrice } from "@/components/Filters";
+import { Tip } from "@/components/Guide";
 import { useApp } from "@/components/Providers";
 import { BD, DIETARY_OPTIONS, FEEDBACK_SCOPES } from "@/lib/consts";
 import { insert, now } from "@/lib/db";
@@ -103,7 +104,7 @@ export default function StudioPage() {
       <div className="flex-1 flex flex-col overflow-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(460px,700fr)_minmax(280px,660fr)] min-h-0">
         <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0">
           <div className="flex justify-between items-center gap-3 flex-wrap">
-            <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""} · {v.dest.DestinationName} · <b>{it.Status}</b></div></div>
+            <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{v.dest.DestinationName} · {dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""}</div></div>
             <div className="flex gap-2 flex-wrap items-center">
               {!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>}
               <MoreMenu items={[
@@ -118,36 +119,35 @@ export default function StudioPage() {
             <div role="tablist" aria-label="View" className="inline-flex p-1 rounded-full bg-card border border-bd">
               {[["Plan", "Plan itinerary"], ["Track", "On the trip"]].map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`px-4 h-9 rounded-full font-semibold transition-colors ${mode === k ? "bg-tx text-white" : "text-tx2 hover:text-tx"}`}>{l}</button>)}
             </div>
-            <span className="lab text-tx2">{mode === "Plan" ? (booked ? "Booked trips can't be edited" : "Swap, add or remove stops and pick lodging") : `${doneCount} of ${D.stops.length} done on Day ${day + 1}`}</span>
+            {mode === "Track" && D.stops.length > 0 && <span className="lab text-tx2">{doneCount} of {D.stops.length} done today</span>}
           </div>
+          {mode === "Plan" && !booked && <Tip id="trip-plan">This is your draft. Use <b>Swap</b> to replace a stop or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
+          {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">{v.days.map((x, i) => <button key={x.date} className={`chip shrink-0 !py-1.5 text-left ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}><span className="block leading-tight">Day {i + 1}</span><span className={`block lab font-normal ${i === day ? "text-white/75" : "text-tx2"}`}>{fDate(x.date, { weekday: "short", month: "short", day: "numeric" })}</span></button>)}</div>
-          {mode === "Plan" && !booked && <div className="flex gap-2 flex-wrap"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="btn-sm" onClick={doRegenDay}>↻ Regenerate Day {day + 1}</button></div>}
-          {mode === "Track" && D.stops.length > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
+          {mode === "Track" && D.stops.length > 0 && doneCount + skippedCount > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
           {SLOTS.map(([k, label, c]) => {
             const L = D.stops.map((s, idx) => ({ ...s, idx })).filter((s) => slotOf(s.item.StartTime) === k && (mode === "Plan" || matchShow(s.item.ItemStatus))); if (!L.length) return null;
             return (
               <div key={k} className="max-w-[660px]">
-                <div className={`inline-block px-4 py-1 rounded-t-[10px] lab ${c}`}>{label} · subtotal {fmt(L.reduce((s, x) => s + x.item.EstimatedCost, 0))}</div>
+                <div className={`inline-block px-4 py-1 rounded-t-[10px] lab ${c}`}>{label}</div>
                 <div className={`${c} rounded-b-2xl rounded-tr-2xl p-3 flex flex-col gap-2`}>
-                  {L.map((s) => { const leg = D.legs.find((g) => g.to === s.idx), badge = sourceBadge(db, s.item, s.row, s.kind), st = s.item.ItemStatus; return (
+                  {L.map((s) => { const leg = D.legs.find((g) => g.to === s.idx), st = s.item.ItemStatus, finished = ["Completed", "Skipped", "Cancelled"].includes(st); return (
                     <div key={s.item.ItineraryItemID}>
-                      {leg && <div className="lab text-tx2 px-2 pb-1">{leg.boat ? "⚠ Route unavailable · ocean boundary" : `↓ ${leg.mode || "Local"} · ${leg.km.toFixed(1)} km · ${leg.mins} min · ${fmt(leg.cost)}`}</div>}
-                      <div className="bg-white rounded-2xl p-2.5 min-h-[72px] flex items-center gap-2 md:gap-3">
-                                                <div className="w-[52px] h-[52px] rounded-xl grid place-items-center shrink-0" style={{ background: "linear-gradient(127deg,#d9c9b4,#b89f82 71%)" }}><Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} /></div>
+                      {leg && <div className="lab text-tx2 px-2 pb-1">{leg.boat ? "⚠ No road route (boat access)" : `↓ ${leg.mins} min by ${(leg.mode || "local transport").toLowerCase()}`}</div>}
+                      <div className={`bg-white rounded-2xl p-3 flex items-center gap-3 ${finished ? "opacity-60" : ""}`}>
+                        <div className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-bg2">{st === "Completed" ? <span className="text-ok font-semibold">✓</span> : <Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} size={20} />}</div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <span className="lab text-br">{fT(s.item.StartTime)} – {fT(s.item.EndTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>
+                          <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>
                           <span className="font-semibold truncate"><ExtLink url={s.row.LinkURL}>{s.name}</ExtLink></span>
-                          <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{fmt(s.item.EstimatedCost)}<span>{s.pl.DestinationName}</span><span className={`badge ${BD[badge]}`}>{badge}</span>{(st === "Limited" || st === "Unavailable") ? <span className="badge bg-ebg text-df">{st}</span> : mode === "Track" && st !== "Planned" && <span className={`badge ${STATUS_CLS[st] || "bg-bg2 text-tx2"}`}>{st}</span>}</span>
+                          <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{s.item.EstimatedCost ? fmt(s.item.EstimatedCost) : "Free"}{(st === "Limited" || st === "Unavailable") ? <span className="badge bg-ebg text-df">{st}</span> : mode === "Track" && st !== "Planned" && <span className={`badge ${STATUS_CLS[st] || "bg-bg2 text-tx2"}`}>{st}</span>}</span>
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {mode === "Track" && st !== "Completed" && st !== "Skipped" && st !== "Cancelled" && (
+                          {mode === "Track" && !finished && (
                             <>
-                              {st !== "In progress" && <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
-                              <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "Completed")}>Done</button>
-                              <button className="btn-sm" onClick={() => setM({ k: "skip", item: s.item, name: s.name })}>Skip</button>
+                              <button className="text-tx2 text-xs hover:text-tx px-1" onClick={() => setM({ k: "skip", item: s.item, name: s.name })}>Skip</button>
+                              {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doStatus(s.item.ItineraryItemID, "Completed")}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
                             </>
                           )}
-                          {mode === "Track" && canReviewItem(s.item) && <button className="btn-sm" onClick={() => setM({ k: "fb", scope: "GeneralTrip", targetType: s.kind, targetId: s.row.ActivityID || s.row.MealID, targetName: s.name })}>Review</button>}
                           {mode === "Plan" && !booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
                         </div>
                       </div>
@@ -163,18 +163,29 @@ export default function StudioPage() {
             </div>
             {mode === "Plan" && !booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
-          <TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} />
-          {mode === "Track" && dayResolved && <div className="note flex justify-between items-center gap-3 flex-wrap"><span>All items for Day {day + 1} are resolved. How did your day go?</span><button className="btn-sm" onClick={() => setM({ k: "fb", scope: "EndOfDay" })}>Submit Day Feedback</button></div>}
+          {mode === "Plan" && !booked && <div className="flex gap-2 flex-wrap max-w-[660px]"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="text-tx2 text-xs font-medium hover:text-tx px-2" onClick={doRegenDay}>↻ Rebuild this day</button></div>}
+          {D.legs.length > 0 && <details className="max-w-[660px] group">
+            <summary className="cursor-pointer list-none flex items-center justify-between bg-white rounded-2xl px-4 py-3 font-semibold">How to get around today <span className="text-tx2 text-xs font-normal group-open:hidden">Show ▾</span><span className="text-tx2 text-xs font-normal hidden group-open:inline">Hide ▴</span></summary>
+            <div className="mt-2"><TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} /></div>
+          </details>}
+          {mode === "Track" && dayResolved && <div className="note flex justify-between items-center gap-3 flex-wrap"><span>That's Day {day + 1} done. How was it?</span><button className="btn-sm" onClick={() => setM({ k: "fb", scope: "EndOfDay" })}>Rate my day</button></div>}
           {!D.stops.length && <div className="note">This day is empty.{!booked && <> <button className="text-br font-medium hover:underline" onClick={() => { setMode("Plan"); setM({ k: "add" }); }}>Add an activity</button></>}</div>}
           {mode === "Track" && D.stops.length > 0 && show !== "All" && !D.stops.some((s) => matchShow(s.item.ItemStatus)) && <div className="note">Nothing in “{show === "Todo" ? "To do" : show}” for Day {day + 1}. <button className="text-br font-medium hover:underline" onClick={() => setShow("All")}>Show all</button></div>}
-          {booked && <div className="note">This itinerary is booked (simulated), so editing is locked.</div>}
+          {booked && mode === "Plan" && <div className="note">This trip is booked, so it can't be edited.</div>}
         </main>
         <MapView stops={stops} legs={D.legs} className="h-[340px] shrink-0 lg:h-auto" />
       </div>
-      <footer className="h-20 shrink-0 bg-card border border-bd flex items-center gap-3 pl-4 md:pl-8 pr-4 md:pr-6 overflow-auto">
-        {[["Transport", T.transport, "#3d6473"], ["Lodging", T.lodging, "#e8592a"], ["Meals", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Other", T.other, "#9ca3af"]].map(([l, x, c]) => <span key={l} className="lab bg-bg2 px-3.5 py-2 rounded-full flex gap-2 items-center whitespace-nowrap"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l} {fmt(x)}</span>)}
+      <footer className="shrink-0 bg-card border-t border-bd flex items-center gap-3 px-4 md:px-8 py-3 relative">
+        <div className="min-w-0">
+          <div className="lab text-tx2">Planned spend</div>
+          <div className="font-semibold">{fmt(T.sum)} <span className="text-tx2 font-normal">of {fmt(v.budget.TotalBudget)}</span></div>
+        </div>
+        <button className="text-br text-xs font-medium hover:underline" aria-expanded={m?.k === "brk"} onClick={() => setM(m?.k === "brk" ? null : { k: "brk" })}>Breakdown</button>
         <span className="flex-1" />
-        {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-3.5 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Deficit -{fmt(df)}</button> : <span className="bg-ev text-ok font-semibold px-3.5 py-2 rounded-full whitespace-nowrap">Within budget · {fmt(-df)} left</span>}
+        {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
+        {m?.k === "brk" && <div className="absolute bottom-full left-4 md:left-8 mb-2 w-[260px] bg-card border border-bd rounded-2xl shadow-xl p-3 z-[600] fx-modal-pop">
+          {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"], ["Other", T.other, "#9ca3af"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
+        </div>}
       </footer>
 
       {m?.k === "swap" && <SwapModal itId={itId} item={m.item} onPick={doSwap} onClose={close} fmt={fmt} />}
@@ -205,16 +216,19 @@ function SwapModal({ itId, item, onPick, onClose, fmt }) {
 }
 
 function FeedbackModal({ initial, onClose, onSubmit }) {
+  // Default is a quick star rating. Reporting a problem is one click away, not a form the person has to parse.
   const [scope, setScope] = useState(initial?.scope || "GeneralTrip");
-  const [rating, setRating] = useState(5);
+  const [rating, setRating] = useState(0);
   const [msg, setMsg] = useState("");
+  const [problem, setProblem] = useState(false);
+  const isReport = problem && (scope === "SafetyComplaint" || scope === "InaccuracyReport");
   const submit = (e) => {
     e.preventDefault();
-    if (!msg.trim()) return;
+    if (isReport ? !msg.trim() : !rating) return;
     onSubmit({
       FeedbackScope: scope,
       FeedbackCategory: scope === "SafetyComplaint" ? "Safety" : scope === "InaccuracyReport" ? "ListingAccuracy" : "TripExperience",
-      Rating: scope === "InaccuracyReport" ? null : rating,
+      Rating: scope === "InaccuracyReport" ? null : rating || null,
       Message: msg.trim(),
       TargetType: initial?.targetType || null,
       TargetID: initial?.targetId || null,
@@ -223,12 +237,24 @@ function FeedbackModal({ initial, onClose, onSubmit }) {
   };
   return (
     <Modal onClose={onClose}>
-      <h2 className="text-[22px] font-semibold">{initial?.targetName ? `Review: ${initial.targetName}` : "Trip Feedback & Reporting"}</h2>
       <form onSubmit={submit}>
-        <div className="mt-3"><label className="lab text-tx2">Feedback type</label><select className="input mt-1" value={scope} onChange={(e) => setScope(e.target.value)}>{FEEDBACK_SCOPES.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
-        {scope !== "InaccuracyReport" && <div className="mt-3"><label className="lab text-tx2">Rating (1–5)</label><input type="number" min="1" max="5" className="input mt-1" value={rating} onChange={(e) => setRating(+e.target.value)} /></div>}
-        <div className="mt-3"><label className="lab text-tx2">Details</label><textarea className="input mt-1 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Share your experience, report incorrect listing details, or flag a safety concern..." /></div>
-        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p">Submit</button></Ends>
+        {!problem ? <>
+          <h2 className="text-[22px] font-semibold">{scope === "EndOfDay" ? "How was your day?" : "How's the trip going?"}</h2>
+          <div className="flex gap-1 mt-4" role="radiogroup" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)} className={`text-4xl leading-none transition-transform hover:scale-110 ${n <= rating ? "text-hi" : "text-bd"}`}>★</button>)}
+          </div>
+          <textarea className="input mt-4 !h-20 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Anything to add? (optional)" />
+          <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(true); setScope("InaccuracyReport"); }}>Report a problem instead</button>
+        </> : <>
+          <h2 className="text-[22px] font-semibold">Report a problem</h2>
+          <div className="flex gap-2 mt-3 flex-wrap">
+            {[["InaccuracyReport", "Wrong info (price, hours, closed)"], ["SafetyComplaint", "Safety concern"]].map(([k, l]) => <button key={k} type="button" onClick={() => setScope(k)} className={`chip ${scope === k ? "chip-on" : ""}`}>{l}</button>)}
+          </div>
+          <textarea className="input mt-3 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="What happened?" />
+          {scope === "SafetyComplaint" && <p className="lab text-df mt-2">Safety reports go straight to an administrator.</p>}
+          <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(false); setScope(initial?.scope || "GeneralTrip"); }}>← Back to rating</button>
+        </>}
+        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p" disabled={isReport ? !msg.trim() : !rating}>Send</button></Ends>
       </form>
     </Modal>
   );

@@ -9,7 +9,7 @@ import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
 import ExtLink from "@/components/ExtLink";
 import { Icon, Thumb } from "@/components/ui";
-import { ActiveFilters, Chips, DURATIONS, EmptyResults, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
+import { Chips, DURATIONS, EmptyResults, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { activeActivities, benchmark, catalog, fD, fT, isMain, mainDestinations, place } from "@/lib/engine";
@@ -87,19 +87,19 @@ export default function DestinationDetailPage() {
     e.stopPropagation();
     if (picks.includes(a.ActivityID)) {
       setPicks(picks.filter((x) => x !== a.ActivityID));
-      toast(`Removed ${a.ActivityName} from queue`);
+      toast(`Removed ${a.ActivityName} from your trip list`);
     } else {
       setPicks([...picks, a.ActivityID]);
-      toast(`Queued ${a.ActivityName} for your trip`);
+      toast(`${a.ActivityName} added. It will be included when you plan.`);
     }
   };
 
   const tabs = [
     ["Overview", "Overview"],
-    ["Activities", `Activities (${acts.length})`],
-    ["Stays", `Stays (${stays.length})`],
-    ["Dining", `Dining (${meals.length})`],
-    ["Transport", `Getting Around (${transports.length})`],
+    ["Activities", "Things to do"],
+    ["Stays", "Stays"],
+    ["Dining", "Food"],
+    ["Transport", "Getting around"],
   ];
 
   return (
@@ -167,29 +167,10 @@ export default function DestinationDetailPage() {
 
         {/* Content */}
         <div className="max-w-[1120px] mx-auto px-4 md:px-10 py-6 flex flex-col gap-6">
-          {/* Quick Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="box !p-4">
-              <div className="lab text-tx2">3-Day Benchmark</div>
-              <div className="text-lg font-semibold mt-0.5">{bench.avg ? fmt(bench.avg) : "Map only"}</div>
-            </div>
-            <div className="box !p-4">
-              <div className="lab text-tx2">Avg. Stay Rating</div>
-              <div className="text-lg font-semibold mt-0.5 text-hi">
-                {bench.rating ? `★ ${bench.rating.toFixed(1)}` : "—"}
-              </div>
-            </div>
-            <div className="box !p-4">
-              <div className="lab text-tx2">Accessibility</div>
-              <div className="text-lg font-semibold mt-0.5">{dest.Accessibility || "Road"}</div>
-            </div>
-            <div className="box !p-4">
-              <div className="lab text-tx2">Available Options</div>
-              <div className="text-lg font-semibold mt-0.5">
-                {acts.length} spots · {stays.length} stays
-              </div>
-            </div>
-          </div>
+          <p className="text-tx2 text-sm">
+            {bench.avg ? <>A 3-day trip here costs about <b className="text-tx">{fmt(bench.avg)}</b> per person.</> : "Map browsing only for now."}
+            {dest.Accessibility === "Boat" ? " Reached by boat." : ""}
+          </p>
 
           {/* Tabs */}
           <div className="flex gap-2 flex-wrap border-b border-bd pb-3">
@@ -205,16 +186,16 @@ export default function DestinationDetailPage() {
           </div>
 
           {FCFG && (
-            <div className="box !p-4 flex flex-col gap-3 fx-frame-enter">
-              <div className={`grid gap-2.5 sm:grid-cols-2 ${FCFG.noPrice ? "lg:grid-cols-[2fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr]"}`}>
-                <SearchBox value={fq} onChange={setFq} placeholder={FCFG.ph} />
-                {!FCFG.noPrice && <Select label="Price" value={fPrice} onChange={setFPrice} options={PRICE_OPTS(fmt)} />}
-                {FCFG.extra && <Select label={FCFG.extraLabel} value={fExtra} onChange={setFExtra} options={FCFG.extra} />}
-                <Select label="Sort" value={fSort} onChange={setFSort} options={[["rec", "Recommended"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"], ...(FCFG.rating ? [["rating", "Highest rated"]] : [])]} />
-              </div>
-              {FCFG.types.length > 2 && <Chips small options={FCFG.types} value={fType} onChange={setFType} />}
-              <ActiveFilters pills={fPills} onClearAll={resetF} count={FCFG.n} noun={FCFG.noun} />
-            </div>
+            <FilterBar
+              search={<SearchBox value={fq} onChange={setFq} placeholder={FCFG.ph} />}
+              quick={FCFG.types.length > 2 && <Chips small options={FCFG.types.map(([v, l]) => [v, v === "All" ? "All types" : l])} value={fType} onChange={setFType} />}
+              advancedCount={[FCFG.noPrice ? "All" : fPrice, FCFG.extra ? fExtra : "All"].filter((x) => x !== "All").length + (fSort !== "rec" ? 1 : 0)}
+              pills={fPills.filter((p) => p.key !== "q" && p.key !== "t")} onClearAll={resetF}
+            >
+              {!FCFG.noPrice && <Select label="Price" value={fPrice} onChange={setFPrice} options={PRICE_OPTS(fmt)} />}
+              {FCFG.extra && <Select label={FCFG.extraLabel} value={fExtra} onChange={setFExtra} options={FCFG.extra} />}
+              <Select label="Sort" value={fSort} onChange={setFSort} options={[["rec", "Recommended"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"], ...(FCFG.rating ? [["rating", "Highest rated"]] : [])]} />
+            </FilterBar>
           )}
 
           {/* Overview Tab */}
@@ -318,7 +299,6 @@ export default function DestinationDetailPage() {
                       <div className="p-4 flex-1 flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="badge bg-af text-br">{a.ActivityType}</span>
-                          {a.DataStatus && <span className={`badge ${BD[a.DataStatus]}`}>{a.DataStatus}</span>}
                         </div>
                         <div className="font-semibold text-base leading-snug">{a.ActivityName}</div>
                         {a.Description && <p className="text-tx2 text-xs line-clamp-2">{a.Description}</p>}
@@ -332,7 +312,7 @@ export default function DestinationDetailPage() {
                             onClick={(e) => toggleQueue(e, a)}
                             className={`btn-sm ${queued ? "!bg-tx !text-white !border-tx" : ""}`}
                           >
-                            {queued ? "✓ Queued" : "+ Queue"}
+                            {queued ? "✓ Added" : "+ Add to trip"}
                           </button>
                         </div>
                       </div>
@@ -368,7 +348,6 @@ export default function DestinationDetailPage() {
                       <div className="p-4 flex-1 flex flex-col gap-2 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="badge bg-af text-br">{s.AccommodationType}</span>
-                          {s.Rating != null && <span className="badge bg-ebg text-efg">★ {Number(s.Rating).toFixed(1)}</span>}
                         </div>
                         <div className="font-semibold text-base leading-snug">{s.AccommodationName}</div>
                         <div className="lab text-tx2 truncate">{[pl?.DestinationName, s.Address].filter(Boolean).join(" · ")}</div>
@@ -409,7 +388,6 @@ export default function DestinationDetailPage() {
                       <div className="p-4 flex-1 flex flex-col gap-2 w-full">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="badge bg-ev text-ok">{m.MealType}</span>
-                          {m.Cuisine && <span className="badge bg-bg2 text-tx2">{m.Cuisine}</span>}
                         </div>
                         <div className="font-semibold text-base leading-snug">{m.MealName}</div>
                         {m.Description && <p className="text-tx2 text-xs line-clamp-2">{m.Description}</p>}

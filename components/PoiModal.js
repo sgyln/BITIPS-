@@ -31,7 +31,6 @@ export default function PoiModal({ a, onClose, onPlan }) {
       <div className="pr-8">
         <div className="flex items-center gap-2 flex-wrap mb-1">
           <span className="badge bg-af text-br">{a.ActivityType}</span>
-          {a.DataStatus && <span className={`badge ${BD[a.DataStatus]}`}>{a.DataStatus}</span>}
         </div>
         <h2 className="text-[22px] font-semibold leading-snug">{a.ActivityName}</h2>
         {pl && (
@@ -67,7 +66,6 @@ export default function PoiModal({ a, onClose, onPlan }) {
               ["Location", pl?.DestinationName || "—"],
               ["Hours", a.OpeningTime && a.ClosingTime ? `${fT(a.OpeningTime)} – ${fT(a.ClosingTime)}` : "Flexible"],
               ["Duration", a.Duration ? fD(a.Duration) : "Flexible"],
-              ["Access", pl?.Accessibility || "Road"],
             ].map(([x, y]) => (
               <div key={x} className="row text-sm">
                 <span className="text-tx2">{x}</span>
@@ -97,7 +95,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
           </button>
         )}
         <button className="btn-p" onClick={toggleQueue}>
-          {queued ? "✓ Queued (Remove)" : "+ Add to Itinerary"}
+          {queued ? "✓ Added (remove)" : "+ Add to trip"}
         </button>
       </Ends>
     </Modal>

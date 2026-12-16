@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import { Ends, Modal, Thumb } from "@/components/ui";
-import { ActiveFilters, Chips, EmptyResults, SearchBox, Select } from "@/components/Filters";
+import { Chips, EmptyResults, FilterBar, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import useStartPlan from "@/components/useStartPlan";
 import { dateRange, mainDestinations, viewTrip } from "@/lib/engine";
@@ -60,22 +60,22 @@ export default function TripsPage() {
         <div className="flex justify-between items-end gap-3 flex-wrap">
           <div>
             <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">My Trips</h1>
-            <p className="text-tx2">{trips.length} trip{trips.length === 1 ? "" : "s"} · {trips.filter(over).length} over budget · {trips.filter(isBooked).length} booked</p>
+            <p className="text-tx2">{trips.length} trip{trips.length === 1 ? "" : "s"}</p>
           </div>
           <button className="btn-p" onClick={() => start(first)}>+ New Trip</button>
         </div>
 
         {trips.length > 0 && (
-          <div className="box !p-4 flex flex-col gap-3">
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
-              <SearchBox value={q} onChange={setQ} placeholder="Search trips or destinations..." />
-              <Select label="Destination" value={dest} onChange={setDest} options={[["All", "All destinations"], ...dests.map((d) => [d, d])]} />
-              <Select label="Budget and booking" value={state} onChange={setState} options={[["All", "Any status"], ["Within budget", "Within budget"], ["Over budget", "Over budget"], ["Booked", "Booked"], ["Not booked", "Not booked yet"]]} />
-              <Select label="Sort" value={sort} onChange={setSort} options={SORTS} />
-            </div>
-            <Chips options={["All", "Upcoming", "Ongoing", "Past"].map((w) => [w, w === "All" ? "All trips" : w, whenCount(w)])} value={when} onChange={setWhen} small />
-            <ActiveFilters pills={pills} onClearAll={reset} count={L.length} noun="trip" />
-          </div>
+          <FilterBar
+            search={<SearchBox value={q} onChange={setQ} placeholder="Search your trips..." />}
+            quick={<Chips small options={["All", "Upcoming", "Ongoing", "Past"].map((w) => [w, w === "All" ? "All trips" : w, whenCount(w)])} value={when} onChange={setWhen} />}
+            advancedCount={[dest, state].filter((x) => x !== "All").length + (sort !== "new" ? 1 : 0)}
+            pills={pills.filter((p) => p.key !== "w" && p.key !== "q")} onClearAll={reset}
+          >
+            <Select label="Destination" value={dest} onChange={setDest} options={[["All", "All destinations"], ...dests.map((d) => [d, d])]} />
+            <Select label="Budget and booking" value={state} onChange={setState} options={[["All", "Any status"], ["Within budget", "Within budget"], ["Over budget", "Over budget"], ["Booked", "Booked"], ["Not booked", "Not booked yet"]]} />
+            <Select label="Sort" value={sort} onChange={setSort} options={SORTS} />
+          </FilterBar>
         )}
 
         {L.length ? <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))]">{L.map((v) => {
@@ -86,8 +86,7 @@ export default function TripsPage() {
                 <Thumb src={v.dest.ImageURL} alt={v.dest.DestinationName} size={56} />
                 <div className="min-w-0">
                   <div className="text-base font-semibold truncate">{v.it.ItineraryName}</div>
-                  <div className="lab text-tx2 truncate">{dateRange(v.it.StartDate, v.it.EndDate)} · {v.days.length} day{v.days.length === 1 ? "" : "s"}</div>
-                  <div className="lab text-tx2 truncate">{v.dest.DestinationName} · {v.it.NumberOfTravelers} traveler{v.it.NumberOfTravelers > 1 ? "s" : ""}</div>
+                  <div className="lab text-tx2 truncate">{v.dest.DestinationName} · {dateRange(v.it.StartDate, v.it.EndDate)}</div>
                 </div>
               </Link>
               <div className="px-4">
@@ -96,9 +95,7 @@ export default function TripsPage() {
               </div>
               <div className="flex justify-between items-center gap-2 p-4 pt-3 mt-auto">
                 <span className="flex gap-1.5 flex-wrap">
-                  <span className={`badge ${ph === "Ongoing" ? "bg-mo text-efg" : ph === "Past" ? "bg-bg2 text-tx2" : "bg-af text-br"}`}>{ph}</span>
-                  {isBooked(v) && <span className="badge bg-violet-100 text-violet-700">Booked</span>}
-                  {over(v) ? <span className="badge bg-ebg text-efg">Over by {v.fmt(v.totals.deficit)}</span> : <span className="badge bg-ev text-ok">Within budget</span>}
+                  {over(v) ? <span className="badge bg-ebg text-efg">Over budget</span> : isBooked(v) ? <span className="badge bg-violet-100 text-violet-700">Booked</span> : <span className={`badge ${ph === "Ongoing" ? "bg-mo text-efg" : ph === "Past" ? "bg-bg2 text-tx2" : "bg-af text-br"}`}>{ph}</span>}
                 </span>
                 <span className="whitespace-nowrap">{!isBooked(v) && <button className="text-tx2 hover:text-df mr-3 text-xs" onClick={() => setDel(v)}>Delete</button>}<Link href={`/trips/${v.it.ItineraryID}`} className="text-br font-medium">Open →</Link></span>
               </div>

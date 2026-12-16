@@ -24,7 +24,7 @@ export default function QueuedBar({ defaultDestId }) {
           </span>
           <div className="min-w-0">
             <div className="font-semibold text-sm truncate">
-              {picks.length} activit{picks.length === 1 ? "y" : "ies"} queued for your trip
+              {picks.length} place{picks.length === 1 ? "" : "s"} saved for your trip
             </div>
             <div className="text-xs text-white/70 truncate">
               {firstPlace ? `Starting around ${firstPlace.Region}` : "Ready to include in your itinerary"}
@@ -36,7 +36,7 @@ export default function QueuedBar({ defaultDestId }) {
             type="button"
             onClick={() => {
               setPicks([]);
-              toast("Queued activities cleared");
+              toast("Saved places cleared");
             }}
             className="px-3 py-1.5 rounded-full text-xs font-medium text-white/80 hover:text-white hover:bg-white/10 transition-colors"
           >
@@ -44,10 +44,10 @@ export default function QueuedBar({ defaultDestId }) {
           </button>
           <button
             type="button"
-            onClick={() => start(targetMain)}
+            onClick={() => start(targetMain, "ExploreAndGenerate")}
             className="px-4 py-2 rounded-full bg-hi text-tx font-semibold text-xs hover:opacity-90 transition-opacity whitespace-nowrap"
           >
-            Plan trip with queued →
+            Plan my trip →
           </button>
         </div>
       </div>

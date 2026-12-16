@@ -5,7 +5,7 @@ import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import DestinationModal from "@/components/DestinationModal";
 import { Thumb } from "@/components/ui";
-import { ActiveFilters, Chips, SearchBox, Select } from "@/components/Filters";
+import { Chips, FilterBar, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { isMain } from "@/lib/engine";
 
@@ -57,21 +57,23 @@ export default function MapPage() {
         <div className="px-4 md:px-8 py-4 border-b border-bd bg-card">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Destinations &amp; map</h1>
-              <p className="text-tx2">Select any pin or destination card to preview details or open its full guide.</p>
+              <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Map</h1>
+              <p className="text-tx2">Tap a pin or a card to preview a place.</p>
             </div>
-            <Link href="/search" className="btn">Browse full catalog →</Link>
+            <Link href="/search" className="btn-sm">List view</Link>
           </div>
-          <div className="grid gap-2 mt-3 sm:grid-cols-[minmax(0,320px)_200px_200px]">
-            <SearchBox value={q} onChange={setQ} placeholder="Search destinations..." />
-            <Select label="Region" value={region} onChange={setRegion} options={regions.map((r) => [r, r === "All" ? "All regions" : r])} />
-            <Select label="Access" value={access} onChange={setAccess} options={[["All", "Any access"], ["Road", "Road access"], ["Boat", "Boat access"]]} />
+          <div className="mt-3 max-w-[720px]">
+            <FilterBar
+              search={<SearchBox value={q} onChange={setQ} placeholder="Search destinations..." />}
+              quick={<Chips small options={[["All", "Everything", nKind("All")], ["Main", "Main destinations", nKind("Main")], ["Spots", "Spots & attractions", nKind("Spots")]]} value={kind} onChange={setKind} />}
+              advancedCount={[region, access, cover].filter((x) => x !== "All").length}
+              pills={pills.filter((p) => p.key !== "q" && p.key !== "k")} onClearAll={reset}
+            >
+              <Select label="Region" value={region} onChange={setRegion} options={regions.map((r) => [r, r === "All" ? "All regions" : r])} />
+              <Select label="Access" value={access} onChange={setAccess} options={[["All", "Any access"], ["Road", "Road access"], ["Boat", "Boat access"]]} />
+              <Select label="Coverage" value={cover} onChange={setCover} options={[["All", "Any coverage"], ["Full", `Full guide (${nCover("Full")})`], ["Limited", `Map only (${nCover("Limited")})`]]} />
+            </FilterBar>
           </div>
-          <div className="flex gap-x-5 gap-y-2 flex-wrap mt-3">
-            <Chips small label="Show" options={[["All", "Everything", nKind("All")], ["Main", "Main destinations", nKind("Main")], ["Spots", "Spots & attractions", nKind("Spots")]]} value={kind} onChange={setKind} />
-            <Chips small label="Coverage" options={[["All", "Any", nCover("All")], ["Full", "Full guide", nCover("Full")], ["Limited", "Map only", nCover("Limited")]]} value={cover} onChange={setCover} />
-          </div>
-          <div className="mt-2"><ActiveFilters pills={pills} onClearAll={reset} count={list.length} noun="destination" /></div>
         </div>
 
         <div className="flex-1 flex flex-col lg:flex-row-reverse min-h-0">

@@ -24,12 +24,6 @@ export default function CatalogItemModal({ kind, item, onClose }) {
           <span className={`badge ${isStay ? "bg-af text-br" : "bg-ev text-ok"}`}>
             {isStay ? item.AccommodationType : item.MealType}
           </span>
-          {!isStay && item.Cuisine && (
-            <span className="badge bg-bg2 text-tx2">{item.Cuisine}</span>
-          )}
-          {isStay && item.Rating != null && (
-            <span className="badge bg-ebg text-efg">★ {Number(item.Rating).toFixed(1)}</span>
-          )}
           {item.AvailabilityStatus && item.AvailabilityStatus !== "Available" && (
             <span className="badge bg-ebg text-df">{item.AvailabilityStatus}</span>
           )}
@@ -68,14 +62,11 @@ export default function CatalogItemModal({ kind, item, onClose }) {
               ? [
                   ["Destination", pl?.DestinationName || "—"],
                   ["Address", item.Address || pl?.City || "—"],
-                  ["Category", item.AccommodationType || "—"],
-                  ["Availability", item.AvailabilityStatus || "Available"],
+                  ["Rating", item.Rating != null ? `★ ${Number(item.Rating).toFixed(1)}` : "Not rated yet"],
                 ]
               : [
                   ["Destination", pl?.DestinationName || "—"],
-                  ["Meal", item.MealType || "—"],
                   ["Cuisine", item.Cuisine || "Local"],
-                  ["Availability", item.AvailabilityStatus || "Available"],
                 ]
             ).map(([k, v]) => (
               <div key={k} className="row text-sm">

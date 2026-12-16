@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 // Shared filter building blocks so every list in the app filters the same way.
 
 export function SearchBox({ value, onChange, placeholder = "Search...", className = "" }) {
@@ -90,3 +91,24 @@ export function sortBy(arr, how, price, name, rating) {
 
 export const DURATIONS = [["All", "Any length"], ["short", "Under 1h"], ["mid", "1–3h"], ["long", "3h+"]];
 export const matchDuration = (d, m) => d === "All" || (d === "short" ? (m || 0) < 60 : d === "mid" ? m >= 60 && m <= 180 : m > 180);
+
+// Compact filter bar: search and one row of quick chips stay visible; everything else hides behind "Filters".
+export function FilterBar({ search, quick, children, pills = [], onClearAll, count, noun, advancedCount = 0 }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex gap-2">
+        <div className="flex-1 min-w-0">{search}</div>
+        {children && (
+          <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`h-11 px-4 rounded-xl border font-semibold whitespace-nowrap flex items-center gap-2 transition-colors ${open || advancedCount ? "border-tx bg-card" : "border-bd bg-card hover:border-tx/30"}`}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+            Filters{advancedCount > 0 && <span className="w-5 h-5 rounded-full bg-tx text-white text-[11px] grid place-items-center">{advancedCount}</span>}
+          </button>
+        )}
+      </div>
+      {quick}
+      {open && children && <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 p-3 rounded-2xl bg-bg2 fx-frame-enter">{children}</div>}
+      {(pills.length > 0 || count != null) && <ActiveFilters pills={pills} onClearAll={onClearAll} count={count} noun={noun} />}
+    </div>
+  );
+}

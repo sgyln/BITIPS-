@@ -9,6 +9,7 @@ import { Icon, Thumb } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { activeActivities, benchmark, mainDestinations, place } from "@/lib/engine";
 import useStartPlan, { PLAN_MODES } from "@/components/useStartPlan";
+import { WelcomeGuide } from "@/components/Guide";
 
 const BG = [
   "linear-gradient(135deg,#8a6a4a,#d1b383)",
@@ -17,12 +18,10 @@ const BG = [
 ];
 
 const QUICK_CATS = [
-  { label: "Destinations", tab: "Destinations", c: "All" },
   { label: "Heritage", tab: "Activities", c: "Heritage" },
   { label: "Culinary", tab: "Activities", c: "Culinary" },
   { label: "Nature", tab: "Activities", c: "Nature" },
   { label: "Coastal", tab: "Activities", c: "Coastal" },
-  { label: "Stays", tab: "Stays", c: "All" },
 ];
 
 export default function ExplorePage() {
@@ -73,8 +72,7 @@ export default function ExplorePage() {
         .slice(0, 4)
     : [];
 
-  const feat = mains.filter((d) => d.Status === "Active").slice(0, 6);
-  const popularActs = allActs.slice(0, 6);
+  const feat = mains.filter((d) => d.Status === "Active").slice(0, 3);
 
   const runSearch = () => {
     const trimmed = q.trim();
@@ -219,17 +217,13 @@ export default function ExplorePage() {
                 {item.label}
               </button>
             ))}
-            <Link
-              href="/map"
-              className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition-colors"
-            >
-              Interactive Map →
-            </Link>
           </div>
         </div>
 
         {/* Featured Destinations */}
         <div className="px-5 md:px-16 py-8 max-w-[1280px] mx-auto flex flex-col gap-10">
+          <WelcomeGuide />
+
           {/* Three ways to start, so nobody has to browse before they can plan */}
           <section>
             <h2 className="text-[22px] font-semibold">How do you want to plan?</h2>
@@ -250,10 +244,10 @@ export default function ExplorePage() {
             <div className="flex items-end justify-between gap-4 mb-4 flex-wrap">
               <div>
                 <h2 className="text-[22px] font-semibold">Featured destinations</h2>
-                <p className="text-tx2 text-sm">Click any destination to explore activities, stays, and local costs</p>
+                <p className="text-tx2 text-sm">Popular places to start with</p>
               </div>
               <Link href="/search" onClick={() => setSearch({ q: "", c: "All", tab: "Destinations" })} className="text-br font-medium text-sm hover:underline">
-                Browse all destinations →
+                See all →
               </Link>
             </div>
             <div className="grid gap-6 grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))]">
@@ -280,7 +274,6 @@ export default function ExplorePage() {
                     <div className="p-4 flex-1 flex flex-col gap-1.5">
                       <div className="flex items-start justify-between gap-2">
                         <b className="text-base">{d.DestinationName}</b>
-                        {b.rating > 0 && <span className="text-hi font-medium text-sm shrink-0">★ {b.rating.toFixed(1)}</span>}
                       </div>
                       <span className="text-tx2 text-xs">
                         {[d.City, d.Region].filter(Boolean).join(" · ")}
@@ -308,45 +301,6 @@ export default function ExplorePage() {
             </div>
           </section>
 
-          {/* Popular Activities */}
-          {popularActs.length > 0 && (
-            <section>
-              <div className="flex items-end justify-between gap-4 mb-4 flex-wrap">
-                <div>
-                  <h2 className="text-[22px] font-semibold">Popular things to do</h2>
-                  <p className="text-tx2 text-sm">Click any activity to view hours, pricing, and add it to your itinerary</p>
-                </div>
-                <Link href="/search" onClick={() => setSearch({ q: "", c: "All", tab: "Activities" })} className="text-br font-medium text-sm hover:underline">
-                  Browse all activities →
-                </Link>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {popularActs.map((a) => {
-                  const pl = place(db, a.DestinationID);
-                  return (
-                    <button
-                      key={a.ActivityID}
-                      type="button"
-                      onClick={() => setSelPoi(a)}
-                      className="card-hover p-3.5 flex items-center gap-3.5 text-left"
-                    >
-                      <Thumb src={a.ImageURL || pl?.ImageURL} icon={a.ActivityType} size={56} />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          <span className="badge bg-af text-br">{a.ActivityType}</span>
-                        </div>
-                        <div className="font-semibold truncate">{a.ActivityName}</div>
-                        <div className="lab text-tx2 truncate">
-                          {a.ActivityCost ? fmt(a.ActivityCost) : "Free"} · {pl?.DestinationName}
-                        </div>
-                      </div>
-                      <span className="text-br font-medium text-xs shrink-0">Info →</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
         </div>
         <QueuedBar />
       </main>

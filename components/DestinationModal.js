@@ -36,8 +36,6 @@ export default function DestinationModal({ d, onClose }) {
         <div className="mt-2 border-t border-bd">
           {[
             ["Access", d.Accessibility || "Road"],
-            ["Status", d.Status || "Active"],
-            ["Coordinates", d.Latitude != null ? `${d.Latitude}, ${d.Longitude}` : "Not set"],
           ].map(([a, b]) => (
             <div key={a} className="row">
               <span className="text-tx2">{a}</span>
@@ -50,10 +48,9 @@ export default function DestinationModal({ d, onClose }) {
           <div className="mt-4">
             <div className="flex justify-between items-center mb-1.5">
               <b>Activities here ({here.length})</b>
-              <span className="lab text-tx2">Click any activity for details</span>
             </div>
             <div className="flex flex-col gap-1.5">
-              {here.slice(0, 5).map((a) => (
+              {here.slice(0, 3).map((a) => (
                 <button
                   key={a.ActivityID}
                   type="button"

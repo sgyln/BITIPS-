@@ -7,9 +7,8 @@ import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb } from "@/components/ui";
-import { ActiveFilters, DURATIONS, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
+import { Chips, DURATIONS, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
-import { BD } from "@/lib/consts";
 import { activeActivities, benchmark, fD, place } from "@/lib/engine";
 
 const ACT_TYPES = ["All", "Heritage", "Culinary", "Nature", "Coastal"];
@@ -154,7 +153,7 @@ export default function BrowsePage() {
     setExtra("All");
   };
   // On "All", each section previews a few results and links to its own tab, instead of one endless page.
-  const PREVIEW = 6;
+  const PREVIEW = 3;
   const cap = (arr) => (tab === "All" ? arr.slice(0, PREVIEW) : arr);
   const SeeAll = ({ k, n }) => tab === "All" && n > PREVIEW ? <button type="button" onClick={() => setTab(k)} className="self-start text-br font-medium text-sm hover:underline">See all {n} {k.toLowerCase()} →</button> : null;
 
@@ -162,10 +161,10 @@ export default function BrowsePage() {
     e.stopPropagation();
     if (picks.includes(a.ActivityID)) {
       setPicks(picks.filter((x) => x !== a.ActivityID));
-      toast(`Removed ${a.ActivityName} from queue`);
+      toast(`Removed ${a.ActivityName} from your trip list`);
     } else {
       setPicks([...picks, a.ActivityID]);
-      toast(`Queued ${a.ActivityName} for your trip`);
+      toast(`${a.ActivityName} added. It will be included when you plan.`);
     }
   };
 
@@ -180,85 +179,34 @@ export default function BrowsePage() {
         <div className="max-w-[1160px] mx-auto flex flex-col gap-5">
           {/* Header */}
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Browse &amp; Discover</h1>
-              <p className="text-tx2">
-                {totalCount} result{totalCount === 1 ? "" : "s"}
-                {search.q ? ` for “${search.q}”` : ""} · Click any card to view full details
-              </p>
-            </div>
-            <Link href="/map" className="btn flex items-center gap-2">
-              <Icon t="Map" size={16} /> View on map
+            <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Browse</h1>
+            <Link href="/map" className="btn-sm flex items-center gap-2">
+              <Icon t="Map" size={16} /> Map
             </Link>
           </div>
 
-          {/* Search + Filters */}
-          <div className="box !p-4 flex flex-col gap-3">
-            <div className={`grid gap-2.5 sm:grid-cols-2 ${EXTRA ? "lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr]"}`}>
-              <SearchBox value={search.q} onChange={setQuery} placeholder="Search places, activities, stays, cuisine..." />
-              <select className="input !h-11" aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value)}>
-                {regions.map((rg) => (
-                  <option key={rg} value={rg}>
-                    {rg === "All" ? "All regions" : rg}
-                  </option>
-                ))}
-              </select>
-              <Select label="Price" value={priceCap} onChange={setPriceCap} options={PRICE_OPTS(fmt)} />
-              <select className="input !h-11" aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                <option value="rec">Sort: Recommended</option>
-                <option value="low">Price: Low to High</option>
-                <option value="high">Price: High to Low</option>
-                <option value="az">Name: A to Z</option>
-              </select>
-              {EXTRA && <Select label={EXTRA[0]} value={extra} onChange={setExtra} options={EXTRA[1]} />}
-            </div>
-
-            {/* Entity Tabs */}
-            <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
-              <div className="flex gap-2 flex-wrap">
-                {[
-                  ["All", `All (${dests.length + acts.length + stays.length + meals.length})`],
-                  ["Destinations", `Destinations (${dests.length})`],
-                  ["Activities", `Activities (${acts.length})`],
-                  ["Stays", `Stays (${stays.length})`],
-                  ["Dining", `Dining (${meals.length})`],
-                ].map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setTab(k)}
-                    className={`chip ${tab === k ? "chip-on" : ""}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-            </div>
-
-            {/* Sub-category chips */}
-            {subChips.length > 0 && (
-              <div className="flex gap-2 flex-wrap pt-1 border-t border-bd">
-                <span className="lab text-tx2 self-center mr-1">Type:</span>
-                {subChips.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setSubCat(c)}
-                    className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                      subCat === c
-                        ? "bg-br text-white border-br"
-                        : "bg-bg border-bd text-tx2 hover:text-tx"
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
-            )}
+          {/* What to browse: one clear choice first */}
+          <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-bd -mx-1 px-1">
+            {[["All", "Everything"], ["Destinations", "Places"], ["Activities", "Things to do"], ["Stays", "Stays"], ["Dining", "Food"]].map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+                className={`px-3.5 py-2.5 -mb-px border-b-2 font-semibold whitespace-nowrap transition-colors ${tab === k ? "border-tx text-tx" : "border-transparent text-tx2 hover:text-tx"}`}>
+                {label}
+              </button>
+            ))}
           </div>
 
-          {hasFilters && <ActiveFilters pills={pills} onClearAll={clearAll} />}
+          <FilterBar
+            search={<SearchBox value={search.q} onChange={setQuery} placeholder={tab === "All" ? "Search places, activities, stays, food..." : `Search ${({ Destinations: "places", Activities: "things to do", Stays: "stays", Dining: "food" })[tab]}...`} />}
+            quick={subChips.length > 0 && <Chips small options={subChips.map((c) => [c, c === "All" ? "All types" : c])} value={subCat} onChange={setSubCat} />}
+            advancedCount={[region, priceCap, EXTRA ? extra : "All"].filter((x) => x !== "All").length + (sortBy !== "rec" ? 1 : 0)}
+            pills={pills.filter((p) => p.key !== "q" && p.key !== "c")} onClearAll={clearAll}
+            count={totalCount} noun="result"
+          >
+            <Select label="Region" value={region} onChange={setRegion} options={regions.map((rg) => [rg, rg === "All" ? "All regions" : rg])} />
+            <Select label="Price" value={priceCap} onChange={setPriceCap} options={PRICE_OPTS(fmt)} />
+            {EXTRA && <Select label={EXTRA[0]} value={extra} onChange={setExtra} options={EXTRA[1]} />}
+            <Select label="Sort" value={sortBy} onChange={setSortBy} options={[["rec", "Recommended"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"]]} />
+          </FilterBar>
 
           {/* Destinations Section */}
           {showDests && dests.length > 0 && (
@@ -286,9 +234,7 @@ export default function BrowsePage() {
                       <div className="p-4 flex-1 flex flex-col gap-1.5 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="lab text-tx2 truncate">{[d.City, d.Region].filter(Boolean).join(" · ")}</span>
-                          <span className={`badge ${d.Status === "Limited" ? "bg-ebg text-efg" : "bg-ev text-ok"}`}>
-                            {d.Status === "Limited" ? "Map only" : "Active"}
-                          </span>
+                          {d.Status === "Limited" && <span className="badge bg-ebg text-efg">Map only</span>}
                         </div>
                         <div className="font-semibold text-base">{d.DestinationName}</div>
                         <p className="text-tx2 text-xs line-clamp-2">
@@ -330,7 +276,6 @@ export default function BrowsePage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap mb-1">
                           <span className="badge bg-af text-br">{a.ActivityType}</span>
-                          {a.DataStatus && <span className={`badge ${BD[a.DataStatus]}`}>{a.DataStatus}</span>}
                         </div>
                         <div className="font-semibold truncate">{a.ActivityName}</div>
                         <div className="lab text-tx2 truncate">
@@ -343,7 +288,7 @@ export default function BrowsePage() {
                           onClick={(e) => toggleQueue(e, a)}
                           className={`btn-sm ${queued ? "!bg-tx !text-white !border-tx" : ""}`}
                         >
-                          {queued ? "✓ Queued" : "+ Queue"}
+                          {queued ? "✓ Added" : "+ Add to trip"}
                         </button>
                         <span className="text-br font-medium text-xs">Details →</span>
                       </div>
@@ -373,7 +318,6 @@ export default function BrowsePage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap mb-1">
                           <span className="badge bg-af text-br">{s.AccommodationType}</span>
-                          {s.Rating != null && <span className="badge bg-ebg text-efg">★ {Number(s.Rating).toFixed(1)}</span>}
                         </div>
                         <div className="font-semibold truncate">{s.AccommodationName}</div>
                         <div className="lab text-tx2 truncate">
@@ -407,7 +351,6 @@ export default function BrowsePage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap mb-1">
                           <span className="badge bg-ev text-ok">{m.MealType}</span>
-                          {m.Cuisine && <span className="badge bg-bg2 text-tx2">{m.Cuisine}</span>}
                         </div>
                         <div className="font-semibold truncate">{m.MealName}</div>
                         <div className="lab text-tx2 truncate">
