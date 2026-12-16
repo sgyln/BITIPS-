@@ -228,14 +228,14 @@ export default function ExplorePage() {
           {/* Three ways to start, so nobody has to browse before they can plan */}
           <section>
             <h2 className="text-[22px] font-semibold">How do you want to plan?</h2>
-            <p className="text-tx2 text-sm mb-4">Pick the way that suits you. You can still change anything after the itinerary is built.</p>
+            <p className="text-tx2 text-sm mb-4">Pick the way that suits you. Places you save while exploring are added to the plan, and you can change anything after it's built.</p>
             <div className="grid gap-4 md:grid-cols-3">
               {PLAN_MODES.map(([mode, title, desc], i) => (
-                <button key={mode} type="button" onClick={() => (mode === "ExploreAndGenerate" ? browseCategory("Activities", "All") : start(feat[0]?.DestinationID, mode))} className={`card-hover p-5 text-left flex flex-col gap-2 ${i === 0 ? "!border-tx/40" : ""}`}>
-                  <span className="flex items-center gap-2"><span className="w-7 h-7 rounded-full bg-bg2 grid place-items-center font-semibold text-xs">{i + 1}</span>{i === 0 && <span className="badge bg-hi text-tx">Quickest</span>}</span>
+                <button key={mode} type="button" onClick={() => start(feat[0]?.DestinationID, mode)} className={`card-hover p-5 text-left flex flex-col gap-2 ${i === 0 ? "!border-tx/40" : ""}`}>
+                  <span className="flex items-center gap-2"><span className="w-7 h-7 rounded-full bg-bg2 grid place-items-center font-semibold text-xs">{i + 1}</span>{i === 1 && <span className="badge bg-hi text-tx">Quickest</span>}</span>
                   <b className="text-base">{title}</b>
                   <span className="text-tx2 text-sm flex-1">{desc}</span>
-                  <span className="text-br font-medium text-sm">{mode === "ExploreAndGenerate" ? "Start browsing →" : "Start →"}</span>
+                  <span className="text-br font-medium text-sm">Start →</span>
                 </button>
               ))}
             </div>

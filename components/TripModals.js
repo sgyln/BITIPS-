@@ -35,7 +35,7 @@ export function ExportModal({ itId, onClose }) {
     setBusy(true);
     try {
       const { doc, name } = await buildItineraryPdf(db, itId, z); doc.save(name);
-      commit((d) => { insert(d, "pdf_report", { ItineraryID: itId, UserID: user.UserID, ReportType: "Itinerary & Expense Report", GeneratedDate: now(), FileName: name, ReportStatus: "Generated" }); audit(d, user.UserID, "PDF_EXPORT", name); });
+      commit((d) => { insert(d, "pdf_report", { ItineraryID: itId, UserID: user.UserID, ReportType: "Itinerary & Expense Report", GeneratedDate: now(), FileName: name, ReportStatus: "Generated" }); audit(d, user.UserID, "PDF_EXPORT", name, "Success", itId); });
       toast("PDF saved"); onClose();
     } catch { toast("Couldn't create the PDF"); setBusy(false); }
   };

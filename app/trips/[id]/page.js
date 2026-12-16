@@ -7,7 +7,8 @@ import MapView from "@/components/MapView";
 import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
 import LodgingModal from "@/components/LodgingModal";
 import TransportGuide from "@/components/TransportGuide";
-import ExtLink from "@/components/ExtLink";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
+import { describePreferences, tripPreferences } from "@/lib/preferences";
 import { Ends, Field, Icon, Modal, Thumb } from "@/components/ui";
 import { Chips, EmptyResults, PRICE_OPTS, SearchBox, Select, matchPrice } from "@/components/Filters";
 import { Tip } from "@/components/Guide";
@@ -110,6 +111,7 @@ export default function StudioPage() {
               {!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>}
               <MoreMenu items={[
                 [busy ? "Checking availability…" : "Check availability", refresh, busy],
+                ["Trip preferences", () => setM({ k: "prefs" })],
                 ["Group travelers", () => setM({ k: "grp" })],
                 ["Export PDF", () => setM({ k: "exp" })],
                 ["Send feedback", () => setM({ k: "fb", scope: "GeneralTrip" })],
@@ -141,7 +143,7 @@ export default function StudioPage() {
                           {mode === "Plan" && !booked
                             ? <button type="button" className="lab text-br self-start hover:underline" aria-label={`Change time for ${s.name}, now ${fT(s.item.StartTime)}`} onClick={() => setM({ k: "time", item: s.item, name: s.name, row: s.row })}>{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))} ✎</button>
                             : <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>}
-                          <span className="font-semibold truncate"><ExtLink url={s.row.LinkURL}>{s.name}</ExtLink></span>
+                          <button type="button" className="font-semibold truncate text-left hover:underline" onClick={() => setM({ k: "info", kind: s.kind, row: s.row, name: s.name, pl: s.pl })}>{s.name}</button>
                           <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{s.item.EstimatedCost ? fmt(s.item.EstimatedCost) : "Free"}{(st === "Limited" || st === "Unavailable") ? <span className="badge bg-ebg text-df">{st}</span> : mode === "Track" && st !== "Planned" && <span className={`badge ${STATUS_CLS[st] || "bg-bg2 text-tx2"}`}>{st}</span>}</span>
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -162,7 +164,7 @@ export default function StudioPage() {
             {D.stay && <Thumb src={D.stay.row.ImageURL || D.stay.pl.ImageURL} alt={D.stay.row.AccommodationName} icon="Map" size={56} />}
             <div className="flex-1 min-w-0">
               <div className="lab text-tx2">Lodging tonight</div>
-              {D.stay ? <><div className="font-semibold truncate"><ExtLink url={D.stay.row.LinkURL}>{D.stay.row.AccommodationName}</ExtLink></div><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
+              {D.stay ? <><button type="button" className="font-semibold truncate text-left hover:underline block max-w-full" onClick={() => setM({ k: "info", kind: "lodging", row: D.stay.row, name: D.stay.row.AccommodationName, pl: D.stay.pl })}>{D.stay.row.AccommodationName}</button><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
             </div>
             {mode === "Plan" && !booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
@@ -204,6 +206,20 @@ export default function StudioPage() {
       {m?.k === "fb" && <FeedbackModal initial={m} targets={[...D.stops.map((s) => [s.kind, s.row.ActivityID || s.row.MealID, s.name]), ...(D.stay ? [["lodging", D.stay.row.AccommodationID, D.stay.row.AccommodationName]] : [])]} onClose={close} onSubmit={submitFeedbackDb} />}
       {m?.k === "skip" && <SkipModal item={m.item} name={m.name} onClose={close} onConfirm={(reason) => { doStatus(m.item.ItineraryItemID, "Skipped", reason); close(); }} />}
       {m?.k === "grp" && <GroupModal itId={itId} region={v.dest.Region} onClose={close} />}
+      {m?.k === "info" && <Modal onClose={close} wide>
+        <h2 className="text-[22px] font-semibold pr-8">{m.name}</h2>
+        <div className="lab text-tx2">{[m.pl?.DestinationName, m.pl?.Region].filter(Boolean).join(" · ")} · {ratingLine(db, m.kind, m.row[{ activity: "ActivityID", meal: "MealID", lodging: "AccommodationID" }[m.kind]])}</div>
+        {m.row.Description && <p className="text-tx2 mt-2 leading-relaxed">{m.row.Description}</p>}
+        <PlaceExtras kind={m.kind} item={m.row} place={m.pl} />
+        <Ends><button className="btn" onClick={close}>Close</button></Ends>
+      </Modal>}
+      {m?.k === "prefs" && <Modal onClose={close}>
+        <h2 className="text-[22px] font-semibold">Preferences for this trip</h2>
+        <p className="text-tx2">{it.PlanningMode === "Manual" ? "You planned this trip yourself. New stops you add use these preferences." : it.PreferenceSource === "Trip" ? "Built from the answers you gave for this trip." : "Built from your saved preferences."}{(db.trip_day_preference || []).some((x) => x.ItineraryID === itId && x.TripDate === D.date) ? ` Day ${day + 1} has its own answers.` : ""}</p>
+        <dl className="mt-3">{describePreferences(tripPreferences(db, it, D.date)).map(([k, x]) => <div key={k} className="row"><dt className="text-tx2">{k}</dt><dd className="text-right font-medium">{x}</dd></div>)}</dl>
+        <p className="lab text-tx2 mt-2">Showing Day {day + 1}. Rebuild a day to apply its preferences again.</p>
+        <Ends><button className="btn" onClick={close}>Close</button></Ends>
+      </Modal>}
     </Shell>
   );
 }

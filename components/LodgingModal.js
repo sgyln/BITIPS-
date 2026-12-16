@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Ends, Modal } from "@/components/ui";
-import ExtLink from "@/components/ExtLink";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
+import { attributesOf } from "@/lib/attributes";
 import { useApp } from "@/components/Providers";
 import { daysBetween, itemsOf, regionOf, viewTrip } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
@@ -23,7 +24,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const canSplit = nights.length > 1 && nights.includes(date);
-  const [scope, setScope] = useState("all"), [sel, setSel] = useState(null);
+  const [scope, setScope] = useState("all"), [sel, setSel] = useState(null), [info, setInfo] = useState(null);
   const dates = scope === "one" ? [date] : nights, opts = lodgingOptions(db, itId, dates);
   const now = itemsOf(db, itId).filter((i) => i.AccommodationID && dates.includes(i.ItemDate));
   const nowCost = now.reduce((s, i) => s + i.EstimatedCost, 0), known = now.length === dates.length;
@@ -59,7 +60,8 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
               </div>
               <div className="flex gap-2 mt-1.5 flex-wrap">
                 <span className="badge bg-af text-br">{o.row.AccommodationType}</span>
-                {o.row.Rating != null && <span className="badge bg-bg2 text-tx2">★ {Number(o.row.Rating).toFixed(1)}</span>}
+                <span className="badge bg-bg2 text-tx2">{ratingLine(db, "lodging", id)}</span>
+                {attributesOf(db, "lodging", o.row).filter((a) => ["Good for", "Accessibility", "Amenities"].includes(a.group)).slice(0, 3).map((a) => <span key={a.code} className="badge bg-bg2 text-tx2">{a.label}{a.status === "unverified" ? " (unconfirmed)" : ""}</span>)}
                 {o.row.AvailabilityStatus === "Limited" && <span className="badge bg-ebg text-df">Limited rooms</span>}
                 {shut && <span className="badge bg-ebg text-df">Not available on your dates</span>}
                 {mine && <span className="badge bg-ev text-ok">Current</span>}
@@ -67,7 +69,8 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
                 {!mine && d != null && d > 0 && <span className="badge bg-bg2 text-tx2">+{v.fmt(d)}</span>}
               </div>
             </button>
-            {o.row.LinkURL && <div className="px-3.5"><ExtLink url={o.row.LinkURL} className="lab">View lodging page</ExtLink></div>}
+            <button type="button" className="lab text-br self-start px-3.5 hover:underline" aria-expanded={info === id} onClick={() => setInfo(info === id ? null : id)}>{info === id ? "Hide details" : "Details, contact and reviews"}</button>
+            {info === id && <div className="px-3.5"><PlaceExtras kind="lodging" item={o.row} id={id} place={o.place} /></div>}
             </div>
           );
         })}

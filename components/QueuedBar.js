@@ -44,7 +44,7 @@ export default function QueuedBar({ defaultDestId }) {
           </button>
           <button
             type="button"
-            onClick={() => start(targetMain, "ExploreAndGenerate")}
+            onClick={() => start(targetMain, "Trip")}
             className="px-4 py-2 rounded-full bg-hi text-tx font-semibold text-xs hover:opacity-90 transition-opacity whitespace-nowrap"
           >
             Plan my trip →
