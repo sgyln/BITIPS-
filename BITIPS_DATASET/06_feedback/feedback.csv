@@ -1,0 +1,4 @@
+FeedbackID,UserID,ItineraryID,TripDate,FeedbackScope,FeedbackCategory,Rating,Message,TargetType,TargetID,IsSafetyIssue,PriorityLevel,IsSynthetic
+1,101,1001,2027-01-10,EndOfDay,TripExperience,4,SYNTHETIC_TEST: Good day overall despite rain.,,,False,Normal,True
+2,102,1002,2027-02-14,InaccuracyReport,ListingAccuracy,,SYNTHETIC_TEST: Opening hours for museum differed on holiday.,activity,3,False,Normal,True
+3,103,1002,2027-02-14,SafetyComplaint,Safety,1,SYNTHETIC_TEST: Slippery unlit stairs reported.,destination,31,True,Critical,True

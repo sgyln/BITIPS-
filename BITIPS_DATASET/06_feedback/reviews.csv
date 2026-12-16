@@ -1,0 +1,2 @@
+ReviewID,UserID,ItineraryID,ItineraryItemID,DestinationID,ActivityID,AccommodationID,MealID,Rating,Comment,SentimentSignal,IsSynthetic
+1,101,1001,1,2,1,,,5,SYNTHETIC_TEST: Peaceful cathedral visit.,Positive,True

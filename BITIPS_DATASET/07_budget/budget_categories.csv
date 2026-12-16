@@ -1,0 +1,4 @@
+BudgetCategoryID,CategoryCode,CategoryName,Description
+1,BUDGET,Budget-Friendly,Lowest-cost verified catalog options
+2,MODERATE,Mid-Range,Balanced comfort and cost
+3,PREMIUM,High-End,"Premium resorts, fine dining, and private transport"

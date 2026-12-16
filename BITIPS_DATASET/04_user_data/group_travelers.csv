@@ -1,0 +1,5 @@
+TravelerID,ItineraryID,UserID,TravelerName,IsOrganizer,AgeGroup,IndividualBudget,SubmissionStatus,IsSynthetic
+1,1002,101,Mia (Vegan),True,Adult,4000,Organizer-Entered,True
+2,1002,102,Juan (No Restrictions),False,Adult,4000,Submitted,True
+3,1002,103,"Eli (Vegetarian, Wheelchair)",False,Adult,5000,Submitted,True
+4,1002,,Carlo (No Restrictions),False,Adult,3500,Organizer-Entered,True

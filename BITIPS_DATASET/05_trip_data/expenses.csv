@@ -1,0 +1,3 @@
+ExpenseID,BudgetID,ItineraryID,TravelerID,ExpenseCategory,ExpenseDescription,ExpenseAmount,ExpenseDate,PaymentMethod,ExpenseStatus,IsActual,IsSynthetic
+1,1,1001,1,Meals,SYNTHETIC_TEST: Café Breakfast Set,280,2027-01-10,Cash,Recorded,True,True
+2,2,1002,1,Meals,SYNTHETIC_TEST: Heritage Café Breakfast (Group of 4),1000,2027-02-14,GCash,Planned,False,True

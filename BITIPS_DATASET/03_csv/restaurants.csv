@@ -1,0 +1,17 @@
+MealID,DestinationID,MealName,MealType,Description,Price,PricingBasis,AvailabilityStatus,Cuisine,VeganOptions,VegetarianOptions,IsFullyVegan,HalalVerified,SeafoodOptions,DataStatus,RecordOrigin,Source,VerificationStatus,IsSynthetic
+1,12,Carinderia Breakfast,Breakfast,Rice meals at a neighborhood carinderia.,120,Per Person Per Meal,Available,Local Cuisine,False,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+2,13,Café Breakfast Set,Breakfast,Coffee and breakfast set downtown.,280,Per Person Per Meal,Available,Café,True,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+3,7,Public Market Breakfast,Breakfast,Breakfast among the market stalls.,320,Per Person Per Meal,Available,Local Cuisine,,True,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+4,14,Hotel Buffet Breakfast,Breakfast,Full buffet at the hotel.,650,Per Person Per Meal,Available,Hotel Dining,True,True,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+5,15,Chicken Inasal Dinner,Dinner,Bacolod's grilled chicken signature.,260,Per Person Per Meal,Available,Local Cuisine,False,False,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+6,16,Seaside Seafood Dinner,Dinner,Fresh seafood by the bay.,780,Per Person Per Meal,Available,Local Cuisine,True,True,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+7,17,Hotel Rooftop Dinner,Dinner,Rooftop dinner with city views.,950,Per Person Per Meal,Available,Hotel Dining,True,True,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+8,11,Street Food Grill Dinner,Dinner,Grilled street food by the stalls.,200,Per Person Per Meal,Available,Street Food,False,False,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+9,27,Heritage Café Breakfast,Breakfast,Café breakfast in the heritage district.,250,Per Person Per Meal,Available,Café,True,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+10,29,Silay Carinderia Breakfast,Breakfast,Local rice meals.,100,Per Person Per Meal,Available,Local Cuisine,False,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+11,27,Heritage Café Dinner,Dinner,Dinner at the heritage café.,420,Per Person Per Meal,Available,Café,True,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+12,25,Silay Kapehan Dinner,Dinner,Home-style dinner near the ancestral houses.,220,Per Person Per Meal,Available,Local Cuisine,,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+13,34,Resort Canteen Breakfast,Breakfast,Canteen breakfast.,150,Per Person Per Meal,Available,Local Cuisine,False,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+14,35,Cottage Breakfast Set,Breakfast,Breakfast set at the cottage.,300,Per Person Per Meal,Available,Hotel Dining,True,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+15,34,Resort Canteen Dinner,Dinner,Canteen dinner.,230,Per Person Per Meal,Available,Local Cuisine,False,True,False,,False,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+16,35,Cottage Dinner Set,Dinner,Dinner set at the cottage.,450,Per Person Per Meal,Available,Hotel Dining,True,True,False,,True,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False

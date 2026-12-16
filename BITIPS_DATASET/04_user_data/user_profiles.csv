@@ -1,0 +1,4 @@
+UserID,FirstName,LastName,PreferredName,Email,TravelFrequency,UserRole,AccountStatus,IsSynthetic
+101,Maria,Santos,Mia,mia.synthetic@example.test,Monthly,Traveler,Active,True
+102,Juan,Reyes,Juan,juan.synthetic@example.test,Quarterly,Traveler,Active,True
+103,Elena,Cruz,Eli,eli.synthetic@example.test,Yearly,Traveler,Active,True

@@ -1,0 +1,12 @@
+ListingPriceID,ServiceType,ActivityID,AccommodationID,MealID,TransportID,CatalogPrice,PricingBasis,BudgetCategoryID,PriceOrigin,EffectiveDate
+1,Accommodation,,1,,,900,Per Room Per Night,1,Estimated,2026-12-16
+2,Accommodation,,2,,,2500,Per Room Per Night,2,Estimated,2026-12-16
+3,Accommodation,,4,,,4800,Per Room Per Night,3,Estimated,2026-12-16
+4,Restaurant,,,1,,120,Per Person Per Meal,1,Estimated,2026-12-16
+5,Restaurant,,,2,,280,Per Person Per Meal,2,Estimated,2026-12-16
+6,Restaurant,,,7,,950,Per Person Per Meal,3,Estimated,2026-12-16
+7,Activity,1,,,,0,Per Person,1,Verified,2026-12-16
+8,Activity,7,,,,500,Per Person,2,Estimated,2026-12-16
+9,Activity,8,,,,1800,Per Person,3,Estimated,2026-12-16
+10,Transportation,,,,1,15,Per Person,1,Estimated,2026-12-16
+11,Transportation,,,,3,150,Per Vehicle,2,Estimated,2026-12-16

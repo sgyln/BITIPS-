@@ -1,0 +1,2 @@
+-- Establishments are modeled in public.destination (linked via ParentDestinationID) and specialized tables (accommodation, meal_option, activity).
+-- See destinations.sql, accommodations.sql, restaurants.sql, and activities.sql.

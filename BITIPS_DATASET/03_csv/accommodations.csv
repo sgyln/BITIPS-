@@ -1,0 +1,10 @@
+AccommodationID,DestinationID,AccommodationName,AccommodationType,Address,ContactNumber,PricePerNight,PricingBasis,Rating,AvailabilityStatus,DataStatus,RecordOrigin,Source,VerificationStatus,IsSynthetic
+1,18,Downtown Budget Inn,Budget Inn,,,900,Per Room Per Night,3.8,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+2,14,Garden Hotel Twin Room,Hotel,,,2500,Per Room Per Night,4.2,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+3,19,City Boutique Hotel,Hotel,,,2800,Per Room Per Night,4.4,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+4,20,Beachfront Resort Suite,Resort,,,4800,Per Room Per Night,4.5,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+5,21,Seaside Resort Suite,Resort,,,5600,Per Room Per Night,4.7,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+6,29,Silay Budget Lodge,Budget Inn,,,800,Per Room Per Night,3.7,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+7,28,Silay Heritage Inn,Hotel,,,2200,Per Room Per Night,4.3,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+8,36,Mambukal Cabin,Budget Inn,,,900,Per Room Per Night,3.9,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+9,35,Mambukal Cottage,Hotel,,,1800,Per Room Per Night,4.1,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False

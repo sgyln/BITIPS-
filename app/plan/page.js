@@ -38,7 +38,19 @@ export default function PlanPage() {
             <Field label="Travelers" error={err.trav}><input type="number" min="1" max="10" className={`input ${bad("trav")}`} value={f.trav} onChange={on("trav", 1)} /></Field>
             <Field label="Total budget (PHP)" error={err.budget}><input type="number" className={`input ${bad("budget")}`} value={f.budget} onChange={on("budget", 1)} /></Field>
           </div>
-          <Field label="Display currency"><select className="input" value={f.cur} onChange={on("cur")}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <Field label="Display currency"><select className="input" value={f.cur} onChange={on("cur")}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Planning mode">
+              <select className="input" value={f.planningMode || "Automatic"} onChange={on("planningMode")}>
+                <option value="Automatic">Plan My Trip for Me (Automatic)</option>
+                <option value="ExploreAndGenerate">Explore &amp; Generate</option>
+                <option value="Manual">Manual Trip Builder</option>
+              </select>
+            </Field>
+          </div>
+          <div className="flex gap-2 flex-wrap mt-2">
+            <button type="button" onClick={() => setF({ ...f, isGroupTrip: !f.isGroupTrip })} className={`chip ${f.isGroupTrip ? "chip-on" : ""}`}>{f.isGroupTrip ? "✓ " : ""}Group trip (individual requirements)</button>
+          </div>
           <Ends><button type="button" className="btn" onClick={() => r.push("/")}>Cancel</button><button className="btn-p">Generate itinerary</button></Ends>
         </form>
       </main>

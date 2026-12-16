@@ -1,0 +1,4 @@
+ActionID,FeedbackID,ReviewID,ActionType,ActionDetails,ProcessedAutomatically
+1,1,,Categorized,SYNTHETIC_TEST: Logged end-of-day feedback.,True
+2,2,,VerificationRequest,SYNTHETIC_TEST: Created listing_verification_request for activity 3.,True
+3,3,,SafetyEscalation,SYNTHETIC_TEST: Escalated safety complaint to Critical priority.,True

@@ -1,0 +1,4 @@
+PreferenceID,UserID,PreferredDestination,PreferredActivityType,PreferredAccommodationType,PreferredTransportType,PreferredMealPreference,DietaryPreferences,PreferredBudgetLevel,PreferredTravelStyle,PreferredEnvironment,PreferredAtmosphere,ActivityIntensity,AccessibilityRequirements,FamilyFriendlyRequired,PetFriendlyRequired,TravelPace
+101,101,Bacolod City,"Heritage,Culinary",Hotel,Jeepney,Café,Vegan,Moderate,Cultural,Urban,Relaxing,Moderate,,False,False,Moderate
+102,102,Mambukal Mountain Resort,"Nature,Coastal",Budget Inn,Tricycle,Local Cuisine,None,Budget,Adventure,Nature,Lively,High,,False,False,Fast-Paced
+103,103,Silay Heritage District,"Heritage,Nature",Resort,Taxi,Hotel Dining,Vegetarian,Premium,Leisure,Countryside,Quiet,Low,Wheelchair accessible,True,False,Relaxed

@@ -1,0 +1,3 @@
+ItineraryID,UserID,DestinationID,ItineraryName,StartDate,EndDate,NumberOfDays,Status,PlanningMode,IsGroupTrip,IsSynthetic,Origin,NumberOfTravelers
+1001,101,1,SYNTHETIC: Bacolod-Silay Solo Heritage,2027-01-10,2027-01-11,2,Validated,Automatic,False,True,Bacolod City,1
+1002,101,22,SYNTHETIC: Mixed-Diet Group Silay Trip,2027-02-14,2027-02-15,2,Draft,ExploreAndGenerate,True,True,Bacolod City,4

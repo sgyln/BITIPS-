@@ -1,0 +1,5 @@
+ItineraryItemID,ItineraryID,ActivityID,AccommodationID,MealID,TransportID,TourGuideID,ItemDate,DayNumber,StartTime,EndTime,SequenceNumber,EstimatedCost,ItemStatus,Notes
+1,1001,1,,,,,2027-01-10,1,09:30,10:30,1,0,Completed,SYNTHETIC_TEST
+2,1001,,,2,,,2027-01-10,1,08:00,09:00,0,280,Completed,SYNTHETIC_TEST
+3,1001,3,,,,,2027-01-10,1,13:00,15:00,2,120,Skipped,SYNTHETIC_TEST - Rainy afternoon
+4,1002,,,9,,,2027-02-14,1,08:00,09:00,1,1000,Planned,SYNTHETIC_TEST - Vegan/Veg compatible

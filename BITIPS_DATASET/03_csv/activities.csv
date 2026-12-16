@@ -1,0 +1,26 @@
+ActivityID,DestinationID,ActivityName,ActivityType,Description,Duration,ActivityCost,PricingBasis,OpeningTime,ClosingTime,AvailabilityStatus,DataStatus,RecordOrigin,Source,VerificationStatus,IsSynthetic
+1,2,Heritage Church Visit,Heritage,San Sebastian Cathedral and the old plaza church.,60,0,Per Person,06:00,18:00,Available,Admin-Maintained,Verified,Existing BITIPS Pilot Catalog,Verified,False
+2,3,Old Town Walking Tour,Heritage,Guided walk through the heritage district.,120,200,Per Person,08:00,17:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+3,5,Negros Museum Tour,Heritage,"Local art, culture and history exhibits.",120,120,Per Person,09:00,17:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+4,6,Art District Gallery Walk,Heritage,Murals and small galleries downtown.,60,80,Per Person,10:00,18:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+5,4,Plaza & Lagoon Walk,Nature,"Free, easy walk around the lagoon park.",60,0,Per Person,05:00,22:00,Available,Estimated,Verified,Existing BITIPS Pilot Catalog,Verified,False
+6,8,Sunset at The Ruins,Heritage,Golden-hour visit to the famous mansion ruins.,60,100,Per Person,08:00,19:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+7,9,Campuestohan Highland Tour,Nature,Highland resort with views and gardens.,180,500,Per Person,08:00,18:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+8,10,Lakawon Island Day Tour,Coastal,Boat tour of the island and sandbars.,300,1800,Per Person,07:00,16:00,Available,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+9,7,Piaya & Pasalubong Market Tour,Culinary,Taste local delicacies and shop for pasalubong.,90,250,Per Person,08:00,17:00,Available,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+10,11,Night Market Crawl,Culinary,Street-food tasting crawl.,120,350,Per Person,17:00,22:00,Available,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+11,23,Balay Negrense Visit,Heritage,Heritage house museum of a sugar baron.,90,120,Per Person,09:00,17:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+12,24,Sugar Museum Tour,Heritage,"Sugar-era history, tools and stories.",120,150,Per Person,09:00,17:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+13,25,Ancestral House Circuit,Heritage,Walk the ancestral houses with a local guide.,180,450,Per Person,08:00,17:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+14,26,San Diego Pro-Cathedral Visit,Heritage,Historic church on the plaza.,45,0,Per Person,06:00,18:00,Available,Admin-Maintained,Verified,Existing BITIPS Pilot Catalog,Verified,False
+15,31,Seven Falls Trail,Nature,Resort trail with waterfalls.,240,600,Per Person,07:00,16:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+16,32,Hot Springs Soak,Nature,Hot spring pools in the resort.,90,120,Per Person,06:00,21:00,Available,Admin-Maintained,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+17,33,Garden Trail Walk,Nature,Easy trail through resort gardens.,60,0,Per Person,06:00,18:00,Available,Estimated,Estimated,Existing BITIPS Pilot Catalog,Pending,False
+18,39,Malatan-og Falls Viewdeck Stop,Nature,Scenic highland stop along DSB highway.,45,0,Per Person,06:00,18:00,Available,Estimated,Verified,Negros Occidental Provincial Tourism,Verified,False
+19,41,Sugar Beach Swimming & Kayaking,Coastal,Beach day and coastal relaxation in Sipalay.,240,,Per Person,07:00,17:00,Available,Estimated,Unverified,Negros Occidental Provincial Tourism,Unverified,False
+20,42,Punta Ballo Snorkeling,Coastal,Snorkeling along Punta Ballo coral reef.,180,,Per Person,08:00,16:00,Available,Estimated,Unverified,Negros Occidental Provincial Tourism,Unverified,False
+21,45,Carbin Reef Sandbar Excursion,Coastal,Boat excursion to Carbin Reef Marine Sanctuary.,240,,Per Group,07:00,16:00,Available,Estimated,Unverified,Sagay Marine Reserve,Unverified,False
+22,47,Buenos Aires Mountain Springs,Nature,Pool and mountain resort visit in Bago City.,180,,Per Person,08:00,17:00,Available,Estimated,Unverified,Negros Occidental Provincial Tourism,Unverified,False
+23,52,Angry Christ Chapel Visit,Heritage,Visit St. Joseph the Worker Chapel in Victorias City.,60,0,Per Person,07:00,17:00,Available,Admin-Maintained,Verified,Negros Occidental Provincial Tourism,Verified,False
+24,53,Danjugan Island Eco-Tour,Nature,Guided wildlife and marine sanctuary tour.,300,,Per Person,07:00,16:00,Available,Estimated,Unverified,PRRCFI,Unverified,False
+25,54,Mag-aso Falls Visit,Nature,Waterfall sightseeing and nature walk in Kabankalan.,150,,Per Person,07:00,17:00,Available,Estimated,Unverified,Negros Occidental Provincial Tourism,Unverified,False
