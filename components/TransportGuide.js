@@ -1,6 +1,7 @@
 "use client";
 import { useApp } from "@/components/Providers";
-import { catalog, itemCost, regionOf } from "@/lib/engine";
+import { catalog, itemCost, place, regionOf } from "@/lib/engine";
+import { compareTransportOptions } from "@/lib/budget";
 
 const LABEL = { Jeepney: "Jeepney", Tricycle: "Tricycle", Taxi: "Taxi / Grab" };
 const ids = (r) => String(r.RouteStops || "").split(",").filter(Boolean).map(Number);
@@ -9,8 +10,11 @@ const ids = (r) => String(r.RouteStops || "").split(",").filter(Boolean).map(Num
 export default function TransportGuide({ itId, legs, stops, fmt }) {
   const { db } = useApp(), it = db.itinerary.find((x) => x.ItineraryID === itId), R = db.system_rule, trav = it.NumberOfTravelers;
   const all = catalog(db, regionOf(db, it)).transports, seen = new Map();
-  all.forEach((t) => { if (!seen.has(t.TransportType)) seen.set(t.TransportType, t); });
-  const opts = [...seen.values()].map((row) => ({ row, cost: itemCost(db, "transport", row, trav) })).sort((a, b) => a.cost - b.cost);
+  all.filter((t) => t.TransportLevel !== "Inter-City").forEach((t) => { if (!seen.has(t.TransportType)) seen.set(t.TransportType, t); });
+  const rankedLocal = compareTransportOptions([...seen.values()], { travelers: trav });
+  const opts = rankedLocal.map((r, idx) => ({ row: r.option, cost: itemCost(db, "transport", r.option, trav), recommended: idx === 0 }));
+  const destCity = place(db, it.DestinationID)?.City;
+  const interCity = db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && t.AvailabilityStatus !== "Archived" && (!destCity || t.DestinationCity === destCity || t.OriginCity === destCity));
   const routes = all.filter((t) => t.TransportType === "Jeepney" && t.RouteStops);
   const cap = (t) => (t === "Tricycle" ? R.tricycleCapacity : t === "Taxi" ? R.taxiCapacity : 0);
   const detail = (o) => {
@@ -40,7 +44,7 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
                         ? <div className="flex gap-1.5 flex-wrap mt-1"><span className="lab text-tx2">Ride:</span>{jeeps.map((r) => <span key={r.TransportID} className="badge bg-af text-br">{r.RouteDescription}</span>)}</div>
                         : <div className="lab text-tx2 mt-1">No direct jeepney route on file for this trip. Ask a driver or use a tricycle or taxi.</div>)}
                     </div>
-                    <span className="flex gap-2 items-center whitespace-nowrap"><b>{fmt(o.cost)}</b>{g.mode === o.row.TransportType && <span className="badge bg-ev text-ok">In your budget</span>}</span>
+                    <span className="flex gap-2 items-center whitespace-nowrap"><b>{fmt(o.cost)}</b>{o.recommended && <span className="badge bg-af text-br">Recommended</span>}{g.mode === o.row.TransportType && <span className="badge bg-ev text-ok">In your budget</span>}</span>
                   </div>
                 );
               })}
@@ -49,6 +53,19 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
           </div>
         );
       })}
+      {interCity.length > 0 && (
+        <div className="rounded-2xl border border-bd p-3">
+          <div className="font-medium">Inter-city &amp; terminal connections</div>
+          <div className="flex flex-col gap-1.5 mt-2">
+            {compareTransportOptions(interCity, { travelers: trav }).map(({ option: t }) => (
+              <div key={t.TransportID} className="flex justify-between items-start gap-2 flex-wrap lab">
+                <span><b>{t.TransportType}</b> · {t.RouteDescription || `${t.OriginCity} → ${t.DestinationCity}`}{t.TerminalName ? ` (${t.TerminalName})` : ""}</span>
+                <span className="text-tx2">{t.Fare != null ? `${fmt(t.Fare)} ${t.FareBasis || ""}` : "Fare unverified"}{t.EstimatedDuration ? ` · ~${t.EstimatedDuration} min` : ""}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,22 +6,25 @@ import { Ends, Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { daysBetween, mainDestinations } from "@/lib/engine";
 import { isoIn } from "@/components/useStartPlan";
-import { CURS } from "@/lib/consts";
+import { CURS, DIETARY_OPTIONS } from "@/lib/consts";
 
 export default function PlanPage() {
   const r = useRouter(), { db, draft, setDraft, picks } = useApp();
   const [f, setF] = useState(draft), [err, setErr] = useState({});
+  const [travelers, setTravelers] = useState(draft?.travelers || [{ name: "Organizer", dietary: "None", accessibility: "", mandatory: [] }]);
   useEffect(() => { if (!draft) r.replace("/"); }, [draft, r]);
   if (!f) return null;
   const maxDays = db.system_rule.maxDays, on = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
   const bad = (k) => (err[k] ? "border-df" : "");
+  const addTrav = () => setTravelers([...travelers, { name: `Traveler ${travelers.length + 1}`, dietary: "None", accessibility: "", mandatory: [] }]);
+  const updTrav = (idx, k, val) => setTravelers(travelers.map((t, i) => (i === idx ? { ...t, [k]: val, mandatory: k === "dietary" && val !== "None" ? [val] : t.mandatory } : t)));
   const submit = (e) => {
     e.preventDefault(); const x = {};
     if (!f.title.trim()) x.title = "Give your trip a title"; if (!f.origin.trim()) x.origin = "Enter your origin"; if (!f.start) x.start = "Pick a start date";
     if (!f.end || f.end < f.start) x.end = "End date must be on or after start"; else if (daysBetween(f.start, f.end).length > maxDays) x.end = `Trips are limited to ${maxDays} days`;
     if (!(f.trav >= 1 && f.trav <= 10)) x.trav = "1 to 10 travelers"; if (!(f.budget >= 1000)) x.budget = "Enter a budget of at least 1,000 PHP";
     setErr(x); if (Object.keys(x).length) return;
-    setDraft({ ...f, title: f.title.trim() }); r.push("/plan/building");
+    setDraft({ ...f, title: f.title.trim(), travelers: f.isGroupTrip ? travelers : [] }); r.push("/plan/building");
   };
   return (
     <Shell active="Explore">
@@ -51,7 +54,19 @@ export default function PlanPage() {
           <div className="flex gap-2 flex-wrap mt-2">
             <button type="button" onClick={() => setF({ ...f, isGroupTrip: !f.isGroupTrip })} className={`chip ${f.isGroupTrip ? "chip-on" : ""}`}>{f.isGroupTrip ? "✓ " : ""}Group trip (individual requirements)</button>
           </div>
-          <Ends><button type="button" className="btn" onClick={() => r.push("/")}>Cancel</button><button className="btn-p">Generate itinerary</button></Ends>
+          {f.isGroupTrip && (
+            <div className="mt-3 p-3 rounded-2xl bg-bg2 flex flex-col gap-2">
+              <div className="flex justify-between items-center"><b className="lab">Group Travelers &amp; Mandatory Requirements</b><button type="button" className="btn-sm" onClick={addTrav}>+ Add traveler</button></div>
+              {travelers.map((t, idx) => (
+                <div key={idx} className="grid sm:grid-cols-3 gap-2">
+                  <input className="input" value={t.name} onChange={(e) => updTrav(idx, "name", e.target.value)} placeholder="Traveler name" />
+                  <select className="input" value={t.dietary} onChange={(e) => updTrav(idx, "dietary", e.target.value)}>{DIETARY_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+                  <input className="input" value={t.accessibility} onChange={(e) => updTrav(idx, "accessibility", e.target.value)} placeholder="Accessibility (optional)" />
+                </div>
+              ))}
+            </div>
+          )}
+          <Ends><button type="button" className="btn" onClick={() => r.push("/")}>Cancel</button><button className="btn-p">{f.planningMode === "Manual" ? "Create manual itinerary" : "Generate itinerary"}</button></Ends>
         </form>
       </main>
     </Shell>

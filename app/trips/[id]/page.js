@@ -10,10 +10,12 @@ import TransportGuide from "@/components/TransportGuide";
 import ExtLink from "@/components/ExtLink";
 import { Ends, Icon, Modal, Thumb } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { BD, FEEDBACK_SCOPES } from "@/lib/consts";
-import { addActivity, activeActivities, recalc, regenerateDay, dateRange, fD, fT, place, removeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
+import { BD, DIETARY_OPTIONS, FEEDBACK_SCOPES } from "@/lib/consts";
+import { insert, now } from "@/lib/db";
+import { addActivity, activeActivities, catalog, recalc, regenerateDay, dateRange, fD, fT, place, removeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
 import { advanceItemStatus, canReviewItem, isDayResolved } from "@/lib/monitoring";
 import { processFeedback } from "@/lib/feedback";
+import { filterGroupMeals, summarizeGroupRequirements } from "@/lib/group";
 import { queryProvider, refsFor, sourceBadge, storeAvailability } from "@/lib/provider";
 import { daysBetween } from "@/lib/engine";
 
@@ -53,9 +55,34 @@ export default function StudioPage() {
   const doRegenDay = () => { const res = commit((d) => regenerateDay(d, itId, D.date)); toast(res?.ok ? `Regenerated Day ${day + 1}` : res?.error || "Could not regenerate day"); };
   const dayItems = D.stops.map((s) => s.item);
   const dayResolved = isDayResolved(dayItems);
-  const doStatus = (itemId, nextStatus) => {
-    const res = commit((d) => advanceItemStatus(d.itinerary_item.filter((i) => i.ItineraryID === itId && i.ItemDate === D.date && (i.ActivityID || i.MealID)), itemId, nextStatus));
+  const doStatus = (itemId, nextStatus, reason = null) => {
+    const res = commit((d) => advanceItemStatus(d.itinerary_item.filter((i) => i.ItineraryID === itId && i.ItemDate === D.date && (i.ActivityID || i.MealID)), itemId, nextStatus, reason));
     toast(res?.ok ? `Marked ${nextStatus}` : res?.error || "Cannot update status");
+  };
+  const submitFeedbackDb = (fb) => {
+    const res = commit((d) => {
+      const fbRow = insert(d, "itinerary_feedback", {
+        UserID: A.user.UserID,
+        ItineraryID: itId,
+        TripDate: D.date,
+        FeedbackScope: fb.FeedbackScope,
+        FeedbackCategory: fb.FeedbackCategory,
+        Rating: fb.Rating,
+        Message: fb.Message,
+        TargetType: fb.TargetType,
+        TargetID: fb.TargetID,
+        IsSafetyIssue: !!fb.IsSafetyIssue,
+        PriorityLevel: fb.IsSafetyIssue ? "Critical" : "Normal",
+        IsSynthetic: false,
+        CreatedAt: now(),
+      });
+      const out = processFeedback({ ...fb, FeedbackID: fbRow.FeedbackID });
+      out.actions.forEach((a) => insert(d, "feedback_action", { FeedbackID: fbRow.FeedbackID, ...a, CreatedAt: now() }));
+      if (out.verificationRequest) insert(d, "listing_verification_request", { ...out.verificationRequest, CreatedAt: now() });
+      return out;
+    });
+    close();
+    toast(res.priority === "Critical" ? "Safety issue saved & escalated to Critical priority." : res.verificationRequest ? "Verification request saved (catalog unchanged until verified)." : "Feedback saved and processed.");
   };
   const stops = [
     ...D.stops.map((s) => ({ lat: s.pl.Latitude, lng: s.pl.Longitude, name: s.name })),
@@ -68,7 +95,7 @@ export default function StudioPage() {
         <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0">
           <div className="flex justify-between items-center gap-3 flex-wrap">
             <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""} · {v.dest.DestinationName} · <b>{it.Status}</b></div></div>
-            <div className="flex gap-2 flex-wrap"><button className="btn" disabled={busy} onClick={refresh}>{busy ? "Checking…" : "Check availability"}</button><button className="btn" onClick={() => setM({ k: "fb", scope: "GeneralTrip" })}>Feedback</button><button className="btn" onClick={() => setM({ k: "exp" })}>Export PDF</button>{!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit Details</button>}</div>
+            <div className="flex gap-2 flex-wrap"><button className="btn" disabled={busy} onClick={refresh}>{busy ? "Checking…" : "Check availability"}</button><button className="btn" onClick={() => setM({ k: "grp" })}>Group</button><button className="btn" onClick={() => setM({ k: "fb", scope: "GeneralTrip" })}>Feedback</button><button className="btn" onClick={() => setM({ k: "exp" })}>Export PDF</button>{!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit Details</button>}</div>
           </div>
           <div className="flex gap-2 flex-wrap">{v.days.map((x, i) => <button key={x.date} className={`chip ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}>Day {i + 1}</button>)}{!booked && <><button className="chip" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="chip" onClick={doRegenDay}>↻ Regenerate Day {day + 1}</button></>}</div>
           {SLOTS.map(([k, label, c]) => {
@@ -93,7 +120,7 @@ export default function StudioPage() {
                             <>
                               {st !== "In progress" && <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
                               <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "Completed")}>Done</button>
-                              <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "Skipped")}>Skip</button>
+                              <button className="btn-sm" onClick={() => setM({ k: "skip", item: s.item, name: s.name })}>Skip</button>
                             </>
                           )}
                           {canReviewItem(s.item) && <button className="btn-sm" onClick={() => setM({ k: "fb", scope: "GeneralTrip", targetType: s.kind, targetId: s.row.ActivityID || s.row.MealID, targetName: s.name })}>Review</button>}
@@ -134,7 +161,9 @@ export default function StudioPage() {
       {m?.k === "edit" && <EditModal itId={itId} onClose={close} />}
       {m?.k === "exp" && <ExportModal itId={itId} onClose={close} />}
       {m?.k === "opt" && <AdjustModal itId={itId} onClose={close} onEdit={() => setM({ k: "edit" })} />}
-      {m?.k === "fb" && <FeedbackModal initial={m} onClose={close} onSubmit={(fb) => { const res = processFeedback(fb); close(); toast(res.priority === "Critical" ? "Safety issue escalated to Critical priority." : res.verificationRequest ? "Verification request created (catalog unchanged until verified)." : "Feedback processed."); }} />}
+      {m?.k === "fb" && <FeedbackModal initial={m} onClose={close} onSubmit={submitFeedbackDb} />}
+      {m?.k === "skip" && <SkipModal item={m.item} name={m.name} onClose={close} onConfirm={(reason) => { doStatus(m.item.ItineraryItemID, "Skipped", reason); close(); }} />}
+      {m?.k === "grp" && <GroupModal itId={itId} region={v.dest.Region} onClose={close} />}
     </Shell>
   );
 }
@@ -178,6 +207,59 @@ function FeedbackModal({ initial, onClose, onSubmit }) {
         <div className="mt-3"><label className="lab text-tx2">Details</label><textarea className="input mt-1 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Share your experience, report incorrect listing details, or flag a safety concern..." /></div>
         <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p">Submit</button></Ends>
       </form>
+    </Modal>
+  );
+}
+
+function SkipModal({ name, onClose, onConfirm }) {
+  const [reason, setReason] = useState("");
+  return (
+    <Modal onClose={onClose}>
+      <h2 className="text-[22px] font-semibold">Skip activity?</h2>
+      <p className="text-tx2">{name} will be marked as Skipped (not Completed).</p>
+      <div className="mt-3"><label className="lab text-tx2">Reason (optional)</label><input className="input mt-1" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Weather, closed, schedule change" /></div>
+      <Ends><button className="btn" onClick={onClose}>Cancel</button><button className="btn-p" onClick={() => onConfirm(reason.trim() || null)}>Mark Skipped</button></Ends>
+    </Modal>
+  );
+}
+
+function GroupModal({ itId, region, onClose }) {
+  const { db, commit, toast } = useApp();
+  const [name, setName] = useState(""), [diet, setDiet] = useState("None"), [acc, setAcc] = useState(""), [email, setEmail] = useState("");
+  const travelers = (db.trip_traveler || []).filter((t) => t.ItineraryID === itId);
+  const prefsById = Object.fromEntries((db.traveler_preference || []).map((p) => [p.TravelerID, p]));
+  const summary = summarizeGroupRequirements(travelers, prefsById);
+  const mealCheck = filterGroupMeals(catalog(db, region).meals, summary.individual.map((i) => ({ ...i, MandatoryConstraints: i.MandatoryConstraints })));
+  const add = () => {
+    if (!name.trim()) return;
+    commit((d) => {
+      const t = insert(d, "trip_traveler", { ItineraryID: itId, TravelerName: name.trim(), IsOrganizer: travelers.length === 0, AgeGroup: "Adult", SubmissionStatus: "Organizer-Entered", IsSynthetic: false, CreatedAt: now() });
+      insert(d, "traveler_preference", { TravelerID: t.TravelerID, DietaryRequirements: diet, AccessibilityRequirements: acc.trim() || null, MandatoryConstraints: diet !== "None" ? [diet] : [], FlexiblePreferences: [], UpdatedAt: now() });
+    });
+    setName(""); setAcc(""); toast("Traveler added");
+  };
+  const invite = () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return toast("Enter a valid invitee email");
+    const token = "inv_" + Math.random().toString(36).slice(2, 10);
+    commit((d) => insert(d, "traveler_invitation", { ItineraryID: itId, InviteeEmail: email.trim().toLowerCase(), InviteToken: token, Status: "Pending", SentAt: now() }));
+    setEmail(""); toast(`Invitation created (${token})`);
+  };
+  return (
+    <Modal onClose={onClose}>
+      <h2 className="text-[22px] font-semibold">Group Travelers &amp; Compatibility</h2>
+      <p className="text-tx2">Mandatory constraints: {summary.groupMandatory.length ? summary.groupMandatory.join(", ") : "None"} · Compatible meals in region: {mealCheck.compatible.length}/{catalog(db, region).meals.length}</p>
+      {mealCheck.hasConflict && <div className="note note-w mt-2">{mealCheck.conflictSummary}</div>}
+      <div className="mt-3 flex flex-col gap-1.5">
+        {travelers.map((t) => { const p = prefsById[t.TravelerID]; return <div key={t.TravelerID} className="row"><span><b>{t.TravelerName}</b> <span className="lab text-tx2">({t.SubmissionStatus})</span></span><span className="lab text-tx2">{p?.DietaryRequirements || "None"}{p?.AccessibilityRequirements ? ` · ${p.AccessibilityRequirements}` : ""}</span></div>; })}
+      </div>
+      <div className="mt-4 grid sm:grid-cols-3 gap-2">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Traveler name" />
+        <select className="input" value={diet} onChange={(e) => setDiet(e.target.value)}>{DIETARY_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+        <input className="input" value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="Accessibility" />
+      </div>
+      <div className="mt-2 flex gap-2"><button className="btn-sm" onClick={add}>+ Add traveler</button></div>
+      <div className="mt-4 flex gap-2"><input className="input flex-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Invite traveler by email" /><button className="btn-sm" onClick={invite}>Send invite</button></div>
+      <Ends><button className="btn" onClick={onClose}>Close</button></Ends>
     </Modal>
   );
 }

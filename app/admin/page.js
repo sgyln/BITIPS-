@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import { Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { audit } from "@/lib/db";
+import { audit, now } from "@/lib/db";
 import { computeBudget, daysBetween, place } from "@/lib/engine";
 
 const Bars = ({ rows, fmt = (x) => x, color = "#3d6473" }) => { const mx = Math.max(1, ...rows.map((r) => r[1])); return rows.length ? rows.map(([a, b]) => <div key={a} className="mt-2.5"><div className="flex justify-between"><span>{a}</span><b>{fmt(b)}</b></div><div className="h-2.5 rounded-md bg-bg2 overflow-hidden"><i className="block h-full" style={{ width: `${(b / mx) * 100}%`, background: color }} /></div></div>) : <div className="text-tx2 mt-2">No data in this range.</div>; };
@@ -50,6 +50,22 @@ export default function AdminDashboard() {
         <div className="box"><b>Visitor spending trends</b>
           <table className="w-full mt-2"><thead><tr><th className="th">Month created</th><th className="th">Trips</th><th className="th">Avg budget</th><th className="th">Avg planned spend</th></tr></thead><tbody>{R.spend.map(([m, n, b, p]) => <tr key={m}><td className="td">{m}</td><td className="td">{n}</td><td className="td">{peso(b)}</td><td className="td">{peso(p)}</td></tr>)}</tbody></table>{!R.spend.length && <div className="text-tx2 mt-2">No itineraries in this range.</div>}</div>
         <div className="box"><b>Peak travel dates</b><Bars rows={R.peak} color="#3d6473" /></div>
+        <div className="box"><b>Feedback &amp; Listing Verification Queue</b>
+          <div className="lab text-tx2 mb-2">Safety complaints are prioritized first. Public catalog changes require verification.</div>
+          {(db.listing_verification_request || []).filter((v) => v.Status === "Pending").map((v) => (
+            <div key={v.VerificationRequestID} className="row items-center">
+              <span><span className={`badge mr-2 ${v.PriorityLevel === "Critical" ? "bg-ebg text-df" : "bg-bg2 text-tx2"}`}>{v.PriorityLevel}</span><b>{v.TargetType} #{v.TargetID}</b> · {v.ReportedIssue}</span>
+              <span className="flex gap-1.5">
+                <button className="btn-sm" onClick={() => { commit((d) => { const x = d.listing_verification_request.find((r) => r.VerificationRequestID === v.VerificationRequestID); if (x) { x.Status = "VerifiedAndUpdated"; x.ResolvedAt = now(); } audit(d, user.UserID, "VERIFICATION_RESOLVED", `Verified ${v.TargetType} #${v.TargetID}`); }); toast("Marked verified"); }}>Verify</button>
+                <button className="btn-sm" onClick={() => { commit((d) => { const x = d.listing_verification_request.find((r) => r.VerificationRequestID === v.VerificationRequestID); if (x) { x.Status = "Rejected"; x.ResolvedAt = now(); } }); toast("Dismissed"); }}>Dismiss</button>
+              </span>
+            </div>
+          ))}
+          {(db.itinerary_feedback || []).filter((f) => f.IsSafetyIssue).map((f) => (
+            <div key={f.FeedbackID} className="row items-center"><span><span className="badge bg-ebg text-df mr-2">Safety · {f.PriorityLevel}</span>{f.Message}</span><span className="lab text-tx2">{f.CreatedAt?.slice(0, 10)}</span></div>
+          ))}
+          {!(db.listing_verification_request || []).some((v) => v.Status === "Pending") && !(db.itinerary_feedback || []).some((f) => f.IsSafetyIssue) && <div className="text-tx2 mt-2">No pending verification requests or safety complaints.</div>}
+        </div>
       </div>
     </AdminShell>
   );

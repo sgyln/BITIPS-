@@ -210,3 +210,77 @@ CREATE TABLE IF NOT EXISTS public.feedback_action (
   "ProcessedAutomatically" boolean NOT NULL DEFAULT true,
   "CreatedAt" timestamptz NOT NULL DEFAULT now()
 );
+
+-- 6. Row Level Security for new tables
+DO $$ DECLARE t text; BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'negros_occidental_lgu','trip_day_preference','trip_traveler','traveler_preference',
+    'traveler_invitation','budget_category','budget_threshold',
+    'itinerary_feedback','listing_verification_request','feedback_action'
+  ] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM anon, authenticated', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO authenticated', t);
+  END LOOP;
+END $$;
+
+-- Reference & Admin-managed tables
+CREATE POLICY read_lgu ON public.negros_occidental_lgu FOR SELECT TO authenticated USING ((SELECT private.me()) IS NOT NULL);
+CREATE POLICY read_bcat ON public.budget_category FOR SELECT TO authenticated USING ((SELECT private.me()) IS NOT NULL);
+CREATE POLICY admin_bcat ON public.budget_category FOR ALL TO authenticated USING ((SELECT private.is_admin())) WITH CHECK ((SELECT private.is_admin()));
+CREATE POLICY read_bthresh ON public.budget_threshold FOR SELECT TO authenticated USING ((SELECT private.me()) IS NOT NULL);
+CREATE POLICY admin_bthresh ON public.budget_threshold FOR ALL TO authenticated USING ((SELECT private.is_admin())) WITH CHECK ((SELECT private.is_admin()));
+
+-- Itinerary-scoped child tables
+CREATE POLICY own_day_pref ON public.trip_day_preference FOR ALL TO authenticated USING (private.owns("ItineraryID") OR (SELECT private.is_admin())) WITH CHECK (private.owns("ItineraryID"));
+CREATE POLICY own_traveler ON public.trip_traveler FOR ALL TO authenticated USING (private.owns("ItineraryID") OR "UserID" = (SELECT private.me()) OR (SELECT private.is_admin())) WITH CHECK (private.owns("ItineraryID"));
+CREATE POLICY own_tpref ON public.traveler_preference FOR ALL TO authenticated
+  USING (EXISTS (SELECT 1 FROM public.trip_traveler tt WHERE tt."TravelerID" = traveler_preference."TravelerID" AND (private.owns(tt."ItineraryID") OR tt."UserID" = (SELECT private.me()) OR (SELECT private.is_admin()))))
+  WITH CHECK (EXISTS (SELECT 1 FROM public.trip_traveler tt WHERE tt."TravelerID" = traveler_preference."TravelerID" AND (private.owns(tt."ItineraryID") OR tt."UserID" = (SELECT private.me()))));
+CREATE POLICY own_invite ON public.traveler_invitation FOR ALL TO authenticated USING (private.owns("ItineraryID") OR (SELECT private.is_admin())) WITH CHECK (private.owns("ItineraryID"));
+
+-- Feedback & verification tables
+CREATE POLICY read_fb ON public.itinerary_feedback FOR SELECT TO authenticated USING ("UserID" = (SELECT private.me()) OR (SELECT private.is_admin()));
+CREATE POLICY insert_fb ON public.itinerary_feedback FOR INSERT TO authenticated WITH CHECK ("UserID" = (SELECT private.me()));
+CREATE POLICY read_vr ON public.listing_verification_request FOR SELECT TO authenticated USING ((SELECT private.me()) IS NOT NULL);
+CREATE POLICY insert_vr ON public.listing_verification_request FOR INSERT TO authenticated WITH CHECK ((SELECT private.me()) IS NOT NULL);
+CREATE POLICY admin_vr ON public.listing_verification_request FOR UPDATE TO authenticated USING ((SELECT private.is_admin())) WITH CHECK ((SELECT private.is_admin()));
+CREATE POLICY read_fa ON public.feedback_action FOR SELECT TO authenticated USING ((SELECT private.is_admin()) OR EXISTS (SELECT 1 FROM public.itinerary_feedback f WHERE f."FeedbackID" = feedback_action."FeedbackID" AND f."UserID" = (SELECT private.me())));
+CREATE POLICY insert_fa ON public.feedback_action FOR INSERT TO authenticated WITH CHECK ((SELECT private.me()) IS NOT NULL);
+
+-- 7. Extend apply_changes() allowlist to include new tables
+CREATE OR REPLACE FUNCTION public.apply_changes(ops jsonb) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE o jsonb; t text; k text; cols text; n int;
+BEGIN
+  FOR o IN SELECT * FROM jsonb_array_elements(ops) LOOP
+    t := o->>'t';
+    k := CASE t
+      WHEN 'profiles' THEN 'UserID' WHEN 'user_preference' THEN 'PreferenceID' WHEN 'audit_log' THEN 'AuditLogID'
+      WHEN 'destination' THEN 'DestinationID' WHEN 'activity' THEN 'ActivityID' WHEN 'accommodation' THEN 'AccommodationID'
+      WHEN 'meal_option' THEN 'MealID' WHEN 'transport_option' THEN 'TransportID' WHEN 'itinerary' THEN 'ItineraryID'
+      WHEN 'itinerary_item' THEN 'ItineraryItemID' WHEN 'trip_budget' THEN 'BudgetID' WHEN 'availability' THEN 'AvailabilityID'
+      WHEN 'route' THEN 'RouteID' WHEN 'pdf_report' THEN 'ReportID' WHEN 'system_rule' THEN 'id'
+      WHEN 'trip_day_preference' THEN 'DayPreferenceID' WHEN 'trip_traveler' THEN 'TravelerID'
+      WHEN 'traveler_preference' THEN 'TravelerPreferenceID' WHEN 'traveler_invitation' THEN 'InvitationID'
+      WHEN 'budget_category' THEN 'BudgetCategoryID' WHEN 'budget_threshold' THEN 'ThresholdID'
+      WHEN 'itinerary_feedback' THEN 'FeedbackID' WHEN 'listing_verification_request' THEN 'VerificationRequestID'
+      WHEN 'feedback_action' THEN 'ActionID'
+    END;
+    IF k IS NULL THEN RAISE EXCEPTION 'Table % cannot be written', t USING errcode = '42501'; END IF;
+    IF o->>'op' = 'delete' THEN
+      EXECUTE format('delete from public.%I where %I = $1', t, k) USING (o->>'id')::bigint;
+    ELSE
+      SELECT string_agg(quote_ident(a.attname), ',') INTO cols FROM pg_catalog.pg_attribute a
+        WHERE a.attrelid = format('public.%I', t)::regclass AND a.attnum > 0 AND NOT a.attisdropped
+          AND (o->'row') ? a.attname::text AND (o->>'op' = 'insert' OR a.attname::text <> k);
+      IF o->>'op' = 'insert' THEN
+        EXECUTE format('insert into public.%I (%s) select %s from jsonb_populate_record(null::public.%I, $1)', t, cols, cols, t) USING o->'row';
+      ELSE
+        EXECUTE format('update public.%I set (%s) = (select %s from jsonb_populate_record(null::public.%I, $1)) where %I = $2', t, cols, cols, t, k)
+          USING o->'row', (o->>'id')::bigint;
+      END IF;
+    END IF;
+    GET DIAGNOSTICS n = row_count;
+    IF n = 0 THEN RAISE EXCEPTION 'Not permitted, or the record no longer exists (%)', t USING errcode = '42501'; END IF;
+  END LOOP;
+END $$;
