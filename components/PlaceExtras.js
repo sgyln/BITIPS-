@@ -3,15 +3,17 @@
 // when the catalog actually knows them, and at most two recent comments.
 import { useApp } from "@/components/Providers";
 import { classifyListingPrice } from "@/lib/budget";
+import { pricingOf } from "@/lib/pricing";
 
 const SERVICE = { activity: "Activity", meal: "Restaurant", lodging: "Accommodation" };
 const yes = (v) => v === true || v === "true" || v === 1;
 
 export function placeTags(kind, item) {
   const tags = [];
-  const price = kind === "activity" ? item.ActivityCost : kind === "meal" ? item.Price : item.PricePerNight;
+  // Price tiers compare the listed price in its own unit (per person, per room, per group).
+  const { price } = pricingOf(item, kind);
   const tier = classifyListingPrice(SERVICE[kind], price);
-  if (Number(price) === 0 && price !== null && price !== "") tags.push("Free");
+  if (price === 0) tags.push("Free");
   else if (tier) tags.push(tier.replace("-", " "));
   const flags = [["WheelchairAccessible", "Wheelchair accessible"], ["PetFriendly", "Pet friendly"], ["FamilyFriendly", "Family friendly"], ["ChildFriendly", "Good for kids"], ["HasWifi", "Wi-Fi"], ["Wifi", "Wi-Fi"], ["IsHalal", "Halal"], ["HalalVerified", "Halal"], ["IsVegan", "Vegan options"], ["IsVegetarian", "Vegetarian options"], ["HasParking", "Parking"]];
   for (const [k, label] of flags) if (yes(item[k]) && !tags.includes(label)) tags.push(label);

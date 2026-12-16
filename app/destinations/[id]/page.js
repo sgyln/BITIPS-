@@ -12,7 +12,9 @@ import { Icon, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, EmptyResults, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
-import { activeActivities, benchmark, catalog, fD, fT, isMain, mainDestinations, place } from "@/lib/engine";
+import { activeActivities, catalog, destinationEstimate, destinationOf, fD, fT, isMain, place } from "@/lib/engine";
+import { priceText } from "@/lib/pricing";
+import { cleanDescription } from "@/lib/catalog";
 import useStartPlan from "@/components/useStartPlan";
 
 export default function DestinationDetailPage() {
@@ -33,13 +35,15 @@ export default function DestinationDetailPage() {
   const data = useMemo(() => {
     if (!db || !dest) return null;
     const regionCat = catalog(db, dest.Region);
-    const main = mainDestinations(db).find((d) => d.Region === dest.Region) || dest;
+    // A single place (a church, a beach) belongs to a destination. Plans start from that destination.
+    const main = destinationOf(db, dest) || dest;
     const directActs = activeActivities(db).filter((a) => a.DestinationID === dest.DestinationID);
-    const acts = isMain(dest) || !directActs.length ? regionCat.activities : directActs;
+    // A place shows only its own activities, never the whole region's (QA review 3.3).
+    const acts = isMain(dest) ? regionCat.activities : directActs;
     const stays = regionCat.stays;
     const meals = regionCat.meals;
     const transports = regionCat.transports;
-    const bench = benchmark(db, dest.Region);
+    const bench = destinationEstimate(db, dest);
     const nearby = db.destination.filter((d) => d.Status !== "Archived" && d.Region === dest.Region && d.Latitude != null);
     return { main, acts, stays, meals, transports, bench, nearby };
   }, [db, dest]);
@@ -80,7 +84,7 @@ export default function DestinationDetailPage() {
     fPrice !== "All" && { key: "p", label: priceLabel(fPrice, fmt), clear: () => setFPrice("All") },
     fExtra !== "All" && FCFG.extra && { key: "e", label: FCFG.extra.find(([v]) => v === fExtra)?.[1], clear: () => setFExtra("All") },
   ].filter(Boolean) : [];
-  const cleanDesc = (dest.Description || "").replace(/\s*\(main destination\)$/, "");
+  const cleanDesc = cleanDescription(dest);
   const mapStops = nearby.map((d) => ({ id: d.DestinationID, lat: d.Latitude, lng: d.Longitude, name: d.DestinationName }));
 
   const toggleQueue = (e, a) => {
@@ -168,7 +172,11 @@ export default function DestinationDetailPage() {
         {/* Content */}
         <div className="max-w-[1120px] mx-auto px-4 md:px-10 py-6 flex flex-col gap-6">
           <p className="text-tx2 text-sm">
-            {bench.avg ? <>A 3-day trip here costs about <b className="text-tx">{fmt(bench.avg)}</b> per person.</> : "Map browsing only for now."}
+            {bench
+              ? <>Estimated trip cost: <b className="text-tx">{fmt(bench.total)}</b> for {bench.days} days and {bench.travelers} travelers, as a guide from the stays, meals and rides listed here.</>
+              : !isMain(dest)
+                ? <>This is a place to visit{main !== dest ? <> in <Link href={`/destinations/${main.DestinationID}`} className="text-br font-semibold">{main.DestinationName}</Link></> : null}. {acts.length ? `Entry and activity prices are listed below.` : "No priced activities are listed here yet."}</>
+                : "Map browsing only for now."}
             {dest.Accessibility === "Boat" ? " Reached by boat." : ""}
           </p>
 
@@ -236,7 +244,7 @@ export default function DestinationDetailPage() {
                           <div className="flex-1 min-w-0">
                             <div className="font-semibold truncate">{a.ActivityName}</div>
                             <div className="lab text-tx2">
-                              {a.ActivityType} · {a.ActivityCost ? fmt(a.ActivityCost) : "Free"} · {a.Duration ? fD(a.Duration) : "Flexible"}
+                              {a.ActivityType} · {priceText(a, "activity", fmt, db.system_rule)} · {a.Duration ? fD(a.Duration) : "Flexible"}
                             </div>
                           </div>
                           <span className="text-br font-medium text-xs whitespace-nowrap">Details →</span>
@@ -304,7 +312,7 @@ export default function DestinationDetailPage() {
                         {a.Description && <p className="text-tx2 text-xs line-clamp-2">{a.Description}</p>}
                         <div className="mt-auto pt-2 border-t border-bd flex items-center justify-between gap-2">
                           <div>
-                            <div className="font-semibold text-sm">{a.ActivityCost ? fmt(a.ActivityCost) : "Free"}</div>
+                            <div className="font-semibold text-sm">{priceText(a, "activity", fmt, db.system_rule)}</div>
                             <div className="lab text-tx2">{a.OpeningTime ? `${fT(a.OpeningTime)} · ` : ""}{a.Duration ? fD(a.Duration) : "Flexible"}</div>
                           </div>
                           <button
@@ -352,7 +360,7 @@ export default function DestinationDetailPage() {
                         <div className="font-semibold text-base leading-snug">{s.AccommodationName}</div>
                         <div className="lab text-tx2 truncate">{[pl?.DestinationName, s.Address].filter(Boolean).join(" · ")}</div>
                         <div className="mt-auto pt-2 border-t border-bd flex items-center justify-between w-full">
-                          <span className="font-semibold text-sm">{fmt(s.PricePerNight)} / night</span>
+                          <span className="font-semibold text-sm">{priceText(s, "lodging", fmt, db.system_rule)}</span>
                           <span className="text-br font-medium text-xs">View details →</span>
                         </div>
                       </div>
@@ -392,7 +400,7 @@ export default function DestinationDetailPage() {
                         <div className="font-semibold text-base leading-snug">{m.MealName}</div>
                         {m.Description && <p className="text-tx2 text-xs line-clamp-2">{m.Description}</p>}
                         <div className="mt-auto pt-2 border-t border-bd flex items-center justify-between w-full">
-                          <span className="font-semibold text-sm">{m.Price ? fmt(m.Price) : "Free"}</span>
+                          <span className="font-semibold text-sm">{priceText(m, "meal", fmt, db.system_rule)}</span>
                           <span className="text-br font-medium text-xs">View details →</span>
                         </div>
                       </div>
@@ -416,8 +424,7 @@ export default function DestinationDetailPage() {
                       <div className="lab text-tx2">{t.RouteDescription || place(db, t.DestinationID)?.DestinationName || dest.Region}</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold text-br">{fmt(t.Fare)}</div>
-                      <div className="lab text-tx2">Base fare</div>
+                      <div className="font-semibold text-br">{priceText(t, "transport", fmt, db.system_rule)}</div>
                     </div>
                   </div>
                 ))}

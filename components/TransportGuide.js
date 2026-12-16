@@ -2,6 +2,7 @@
 import { useApp } from "@/components/Providers";
 import { catalog, itemCost, place, regionOf } from "@/lib/engine";
 import { compareTransportOptions } from "@/lib/budget";
+import { costBreakdown, priceText } from "@/lib/pricing";
 
 const LABEL = { Jeepney: "Jeepney", Tricycle: "Tricycle", Taxi: "Taxi / Grab" };
 const ids = (r) => String(r.RouteStops || "").split(",").filter(Boolean).map(Number);
@@ -16,12 +17,8 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
   const destCity = place(db, it.DestinationID)?.City;
   const interCity = db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && t.AvailabilityStatus !== "Archived" && (!destCity || t.DestinationCity === destCity || t.OriginCity === destCity));
   const routes = all.filter((t) => t.TransportType === "Jeepney" && t.RouteStops);
-  const cap = (t) => (t === "Tricycle" ? R.tricycleCapacity : t === "Taxi" ? R.taxiCapacity : 0);
-  const detail = (o) => {
-    const t = o.row.TransportType, c = cap(t);
-    if (!c) return `${fmt(o.row.Fare)} per person`;
-    return `${fmt(o.row.Fare)} per ${t === "Taxi" ? "car" : "tricycle"} · seats ${c} · ${Math.ceil(trav / c)} needed`;
-  };
+  // Each fare is charged in its own unit (per person or per vehicle), as the catalog says.
+  const detail = (o) => costBreakdown(o.row, "transport", trav, fmt, R);
   return (
     <div className="max-w-[660px] bg-white rounded-2xl p-3 flex flex-col gap-3">
       <div><div className="font-semibold">Getting around today</div><div className="lab text-tx2">Fares are estimates for {trav} traveler{trav > 1 ? "s" : ""}. Pick whatever suits you on the day.</div></div>
@@ -60,7 +57,7 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
             {compareTransportOptions(interCity, { travelers: trav }).map(({ option: t }) => (
               <div key={t.TransportID} className="flex justify-between items-start gap-2 flex-wrap lab">
                 <span><b>{t.TransportType}</b> · {t.RouteDescription || `${t.OriginCity} → ${t.DestinationCity}`}{t.TerminalName ? ` (${t.TerminalName})` : ""}</span>
-                <span className="text-tx2">{t.Fare != null ? `${fmt(t.Fare)} ${t.FareBasis || ""}` : "Fare unverified"}{t.EstimatedDuration ? ` · ~${t.EstimatedDuration} min` : ""}</span>
+                <span className="text-tx2">{t.Fare != null ? priceText(t, "transport", fmt, R) : "Fare unverified"}{t.EstimatedDuration ? ` · ~${t.EstimatedDuration} min` : ""}</span>
               </div>
             ))}
           </div>

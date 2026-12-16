@@ -3,7 +3,6 @@ import { useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import { Ends, Field, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { audit } from "@/lib/db";
 import { BD, DEFAULT_BUDGET_THRESHOLDS, RULES0 } from "@/lib/consts";
 
 const NUM = [["speedKmh", "Average local speed (km/h)"], ["circuity", "Road circuity factor"], ["mealMinutes", "Meal duration (minutes)"], ["maxDays", "Maximum trip length (days)"], ["tricycleCapacity", "Tricycle capacity (persons)"], ["taxiCapacity", "Taxi capacity (persons)"]];
@@ -18,7 +17,7 @@ export default function RulesPage() {
     if (Math.abs(pct("alloc") - 1) > 0.001) return setErr(`Budget allocation must total 100% (now ${Math.round(pct("alloc") * 100)}%).`);
     if (Math.abs(pct("weights") - 1) > 0.001) return setErr(`Ranking weights must total 100% (now ${Math.round(pct("weights") * 100)}%).`);
     setErr(""); const n = structuredClone(r); NUM.forEach(([k]) => (n[k] = Number(n[k]))); ["alloc", "weights"].forEach((g) => Object.keys(n[g]).forEach((k) => (n[g][k] = Number(n[g][k]))));
-    commit((d) => { d.system_rule = { ...d.system_rule, ...n }; audit(d, user.UserID, "RULES_UPDATED", "System rules changed"); }); toast("Rules saved (apply to newly generated itineraries)");
+    commit((d) => { d.system_rule = { ...d.system_rule, ...n }; }); toast("Rules saved (apply to newly generated itineraries)"); // The database validates and records the change (migration 0010).
   };
   const set = (g, k, v) => setR(g ? { ...r, [g]: { ...r[g], [k]: v } } : { ...r, [k]: v });
   const grp = (title, g, list, note) => (
@@ -53,7 +52,7 @@ export default function RulesPage() {
         <div className="box"><b>Data-source labels</b><div className="flex gap-2 flex-wrap mt-2">{Object.keys(BD).map((k) => <span key={k} className={`badge ${BD[k]}`}>{k}</span>)}</div><div className="lab text-tx2 mt-2">Live: provider checked in the last 5 minutes · Cached: older provider record · Admin-Maintained / Estimated: catalog label set by an administrator.</div></div>
         <Ends><button className="btn" onClick={() => setReset(true)}>Reset to defaults</button><button className="btn-p" onClick={save}>Save rules</button></Ends>
       </div>
-      {reset && <Modal onClose={() => setReset(false)}><h2 className="text-[22px] font-semibold">Reset rules?</h2><p className="text-tx2">All rules return to their default values.</p><Ends><button className="btn" onClick={() => setReset(false)}>Cancel</button><button className="btn-p" onClick={() => { setR(structuredClone(RULES0)); commit((d) => { d.system_rule = structuredClone(RULES0); audit(d, user.UserID, "RULES_RESET", "Defaults restored"); }); setReset(false); toast("Defaults restored"); }}>Reset</button></Ends></Modal>}
+      {reset && <Modal onClose={() => setReset(false)}><h2 className="text-[22px] font-semibold">Reset rules?</h2><p className="text-tx2">All rules return to their default values.</p><Ends><button className="btn" onClick={() => setReset(false)}>Cancel</button><button className="btn-p" onClick={() => { setR(structuredClone(RULES0)); commit((d) => { d.system_rule = structuredClone(RULES0); }); setReset(false); toast("Defaults restored"); }}>Reset</button></Ends></Modal>}
     </AdminShell>
   );
 }

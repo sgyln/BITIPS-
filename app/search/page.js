@@ -9,7 +9,9 @@ import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
-import { activeActivities, benchmark, fD, isLodging, place } from "@/lib/engine";
+import { destinationEstimate, destinationOf, fD, isMain, place } from "@/lib/engine";
+import { pricingOf, priceText } from "@/lib/pricing";
+import { cleanDescription, travelerCatalog } from "@/lib/catalog";
 
 const ACT_TYPES = ["All", "Heritage", "Culinary", "Nature", "Coastal"];
 const STAY_TYPES = ["All", "Budget Inn", "Hotel", "Resort"];
@@ -43,24 +45,27 @@ export default function BrowsePage() {
     if (!db) return { dests: [], acts: [], stays: [], meals: [] };
 
     const matchRegion = (destId) => region === "All" || place(db, destId)?.Region === region;
+    // Every screen reads the same traveler catalog, so Browse shows what Explore, destination pages and
+    // the planner show (QA review 3.4). A missing price is "not listed", never "free".
+    const cat = travelerCatalog(db);
+    const priceIn = (row, kind) => pricingOf(row, kind, db.system_rule).price;
     const matchPrice = (p) => {
       if (priceCap === "All") return true;
-      if (priceCap === "Free") return !p || p === 0;
-      return (p || 0) <= Number(priceCap);
+      if (priceCap === "Free") return p === 0;
+      return p !== null && p <= Number(priceCap);
     };
 
-    const dests = db.destination
+    const dests = [...cat.destinations, ...cat.places]
       .filter((d) => {
-        if (d.Status === "Archived") return false;
         if (region !== "All" && d.Region !== region) return false;
         if (q && !`${d.DestinationName} ${d.City} ${d.Region} ${d.Description}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
-    const acts = activeActivities(db)
+    const acts = cat.activities
       .filter((a) => {
         if (!matchRegion(a.DestinationID)) return false;
-        if (!matchPrice(a.ActivityCost)) return false;
+        if (!matchPrice(priceIn(a, "activity"))) return false;
         if (tab === "Activities" && !matchDuration(extra, a.Duration)) return false;
         if (subCat !== "All" && ACT_TYPES.includes(subCat) && a.ActivityType !== subCat) return false;
         const pl = place(db, a.DestinationID);
@@ -68,27 +73,24 @@ export default function BrowsePage() {
         return true;
       });
 
-    const stays = db.accommodation
+    const stays = cat.stays
       .filter((s) => {
-        if (s.AvailabilityStatus === "Archived" || s.AvailabilityStatus === "Unavailable") return false;
-        if (!isLodging(s)) return false;
+        if (s.AvailabilityStatus === "Unavailable") return false;
         const pl = place(db, s.DestinationID);
-        if (!pl || pl.Status === "Archived") return false;
         if (!matchRegion(s.DestinationID)) return false;
-        if (!matchPrice(s.PricePerNight)) return false;
+        if (!matchPrice(priceIn(s, "lodging"))) return false;
         if (tab === "Stays" && extra !== "All" && (s.Rating || 0) < Number(extra)) return false;
         if (subCat !== "All" && STAY_TYPES.includes(subCat) && s.AccommodationType !== subCat) return false;
         if (q && !`${s.AccommodationName} ${s.AccommodationType} ${s.Address} ${pl.DestinationName} ${pl.Region}`.toLowerCase().includes(q)) return false;
         return true;
       });
 
-    const meals = db.meal_option
+    const meals = cat.meals
       .filter((m) => {
-        if (m.AvailabilityStatus === "Archived" || m.AvailabilityStatus === "Unavailable") return false;
+        if (m.AvailabilityStatus === "Unavailable") return false;
         const pl = place(db, m.DestinationID);
-        if (!pl || pl.Status === "Archived") return false;
         if (!matchRegion(m.DestinationID)) return false;
-        if (!matchPrice(m.Price)) return false;
+        if (!matchPrice(priceIn(m, "meal"))) return false;
         if (tab === "Dining" && extra !== "All" && m.Cuisine !== extra) return false;
         if (subCat !== "All" && MEAL_TYPES.includes(subCat) && m.MealType !== subCat) return false;
         if (q && !`${m.MealName} ${m.MealType} ${m.Cuisine} ${m.Description} ${pl.DestinationName} ${pl.Region}`.toLowerCase().includes(q)) return false;
@@ -96,17 +98,18 @@ export default function BrowsePage() {
       });
 
     const sortPrice = (arr, getPrice, getName) => {
-      if (sortBy === "low") return [...arr].sort((a, b) => (getPrice(a) || 0) - (getPrice(b) || 0));
-      if (sortBy === "high") return [...arr].sort((a, b) => (getPrice(b) || 0) - (getPrice(a) || 0));
+      const val = (x, dflt) => { const v = getPrice(x); return v === null || v === undefined ? dflt : v; };
+      if (sortBy === "low") return [...arr].sort((a, b) => val(a, Infinity) - val(b, Infinity));
+      if (sortBy === "high") return [...arr].sort((a, b) => val(b, -1) - val(a, -1));
       if (sortBy === "az") return [...arr].sort((a, b) => getName(a).localeCompare(getName(b)));
       return arr;
     };
 
     return {
       dests: sortBy === "az" ? [...dests].sort((a, b) => a.DestinationName.localeCompare(b.DestinationName)) : dests,
-      acts: sortPrice(acts, (a) => a.ActivityCost, (a) => a.ActivityName),
-      stays: sortPrice(stays, (s) => s.PricePerNight, (s) => s.AccommodationName),
-      meals: sortPrice(meals, (m) => m.Price, (m) => m.MealName),
+      acts: sortPrice(acts, (a) => priceIn(a, "activity"), (a) => a.ActivityName),
+      stays: sortPrice(stays, (s) => priceIn(s, "lodging"), (s) => s.AccommodationName),
+      meals: sortPrice(meals, (m) => priceIn(m, "meal"), (m) => m.MealName),
     };
   }, [db, q, region, priceCap, subCat, sortBy, tab, extra]);
 
@@ -215,7 +218,10 @@ export default function BrowsePage() {
               {tab === "All" && <h2 className="text-lg font-semibold">Destinations ({dests.length})</h2>}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {cap(dests).map((d) => {
-                  const bench = benchmark(db, d.Region);
+                  // Only a destination (a city or area) gets a trip estimate. A single place shows
+                  // where it is instead (QA review 3.3).
+                  const est = destinationEstimate(db, d);
+                  const home = !isMain(d) && destinationOf(db, d);
                   return (
                     <button
                       key={d.DestinationID}
@@ -235,15 +241,18 @@ export default function BrowsePage() {
                       <div className="p-4 flex-1 flex flex-col gap-1.5 w-full">
                         <div className="flex items-center justify-between gap-2">
                           <span className="lab text-tx2 truncate">{[d.City, d.Region].filter(Boolean).join(" · ")}</span>
-                          {d.Status === "Limited" && <span className="badge bg-ebg text-efg">Map only</span>}
+                          <span className="flex gap-1">
+                            <span className="badge bg-af text-br">{isMain(d) ? "Destination" : "Place"}</span>
+                            {d.Status === "Limited" && <span className="badge bg-ebg text-efg">Map only</span>}
+                          </span>
                         </div>
                         <div className="font-semibold text-base">{d.DestinationName}</div>
                         <p className="text-tx2 text-xs line-clamp-2">
-                          {(d.Description || "").replace(/\s*\(main destination\)$/, "") || "Explore activities, stays, and local dining."}
+                          {cleanDescription(d) || "Explore activities, stays, and local dining."}
                         </p>
                         <div className="mt-auto pt-2 border-t border-bd flex items-center justify-between w-full">
                           <span className="text-xs text-tx2">
-                            {bench.avg ? `Avg. ${fmt(bench.avg)} / 3d` : d.Accessibility || "Road access"}
+                            {est ? `Est. ${fmt(est.total)} · ${est.days} days, ${est.travelers} travelers` : home && home !== d ? `Place in ${home.DestinationName}` : d.Accessibility || "Road access"}
                           </span>
                           <span className="text-br font-medium text-xs">View guide →</span>
                         </div>
@@ -280,7 +289,7 @@ export default function BrowsePage() {
                         </div>
                         <div className="font-semibold truncate">{a.ActivityName}</div>
                         <div className="lab text-tx2 truncate">
-                          {a.ActivityCost ? `From ${fmt(a.ActivityCost)}` : "Free"} · {a.Duration ? fD(a.Duration) : "Flexible"} · {pl?.DestinationName}
+                          {priceText(a, "activity", fmt, db.system_rule)} · {a.Duration ? fD(a.Duration) : "Flexible"} · {pl?.DestinationName}
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -322,7 +331,7 @@ export default function BrowsePage() {
                         </div>
                         <div className="font-semibold truncate">{s.AccommodationName}</div>
                         <div className="lab text-tx2 truncate">
-                          {fmt(s.PricePerNight)} / night · {[pl?.DestinationName, s.Address].filter(Boolean).join(" · ")}
+                          {priceText(s, "lodging", fmt, db.system_rule)} · {[pl?.DestinationName, s.Address].filter(Boolean).join(" · ")}
                         </div>
                       </div>
                       <span className="text-br font-medium text-xs whitespace-nowrap">Details →</span>
@@ -355,7 +364,7 @@ export default function BrowsePage() {
                         </div>
                         <div className="font-semibold truncate">{m.MealName}</div>
                         <div className="lab text-tx2 truncate">
-                          {m.Price ? `From ${fmt(m.Price)}` : "Free"} · {pl?.DestinationName}
+                          {priceText(m, "meal", fmt, db.system_rule)} · {pl?.DestinationName}
                         </div>
                       </div>
                       <span className="text-br font-medium text-xs whitespace-nowrap">Details →</span>

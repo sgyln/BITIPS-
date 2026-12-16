@@ -7,7 +7,8 @@ import PoiModal from "@/components/PoiModal";
 import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb, onActivate } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { activeActivities, benchmark, mainDestinations, place } from "@/lib/engine";
+import { activeActivities, destinationEstimate, mainDestinations, place } from "@/lib/engine";
+import { priceText } from "@/lib/pricing";
 import useStartPlan, { PLAN_MODES } from "@/components/useStartPlan";
 import { WelcomeGuide } from "@/components/Guide";
 
@@ -185,7 +186,7 @@ export default function ExplorePage() {
                           </div>
                         </div>
                         <span className="lab text-br whitespace-nowrap">
-                          {a.ActivityCost ? fmt(a.ActivityCost) : "Free"} →
+                          {priceText(a, "activity", fmt, db.system_rule)} →
                         </span>
                       </button>
                     ))}
@@ -252,7 +253,7 @@ export default function ExplorePage() {
             </div>
             <div className="grid gap-6 grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))]">
               {feat.map((d, i) => {
-                const b = benchmark(db, d.Region);
+                const est = destinationEstimate(db, d);
                 return (
                   <div
                     key={d.DestinationID}
@@ -278,9 +279,11 @@ export default function ExplorePage() {
                       <span className="text-tx2 text-xs">
                         {[d.City, d.Region].filter(Boolean).join(" · ")}
                       </span>
-                      <span className="text-tx2 text-sm">
-                        Avg. {fmt(b.avg)} / 3 days
-                      </span>
+                      {est && (
+                        <span className="text-tx2 text-sm">
+                          Est. {fmt(est.total)} · {est.days} days, {est.travelers} travelers
+                        </span>
+                      )}
                       <div className="mt-auto pt-3 border-t border-bd flex items-center justify-between gap-2">
                         <span className="text-br font-medium text-xs">Explore details →</span>
                         <button

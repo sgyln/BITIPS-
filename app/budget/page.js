@@ -15,7 +15,7 @@ export default function BudgetPage() {
   if (!v) return <Shell active="Budget"><main className="flex-1 p-4 md:p-8"><h1 className="text-[28px] leading-9 font-semibold">Budget Overview</h1><div className="box text-center mt-4"><h2 className="text-[22px] font-semibold">No trips yet</h2><p className="text-tx2 my-2">Plan a trip to see its budget breakdown.</p><button className="btn-p" onClick={() => start(first)}>Create New Trip</button></div></main></Shell>;
   const T = v.totals, B = v.budget, df = T.deficit, f = v.fmt, pc = Math.abs(Math.round((df / B.TotalBudget) * 1000) / 10), ok = L.filter((x) => x.totals.deficit <= 0).length;
   const stat = (l, val, badge, cls) => <div className="box flex flex-col gap-1"><span className="lab text-tx2">{l}</span><b className="text-[28px] leading-9 tracking-[-.5px]">{val}</b><span className={`badge self-start ${cls}`}>{badge}</span></div>;
-  const cats = [["Lodging", T.lodging, B.AccommodationBudget, "#3d6473"], ["Activities", T.activities, B.ActivityBudget, "#f59e0b"], ["Meals", T.meals, B.MealBudget, "#15803d"], ["Transportation", T.transport, B.TransportationBudget, "#e8592a"], ["Other", T.other, B.OtherBudget, "#9ca3af"]];
+  const cats = [["Lodging", T.lodging, B.AccommodationBudget, "#3d6473"], ["Activities", T.activities, B.ActivityBudget, "#f59e0b"], ["Meals", T.meals, B.MealBudget, "#15803d"], ["Transportation", T.transport, B.TransportationBudget, "#e8592a"]];
   const exp = db.expense.filter((e) => e.ItineraryID === v.it.ItineraryID);
   return (
     <Shell active="Budget">
@@ -30,6 +30,7 @@ export default function BudgetPage() {
         <div className="grid lg:grid-cols-[2fr_1fr] gap-4">
           <div className="box"><h2 className="text-lg font-semibold mb-1">Spend by Category</h2><div className="lab text-tx2">Planned spend vs allocated category budget (allocation rules set by the administrator)</div>
             {cats.map(([a, x, cap, c]) => { const w = cap ? Math.min(100, (x / cap) * 100) : 0; return <div key={a} className="mt-4"><div className="flex justify-between pb-1.5"><span>{a}</span><span>{f(x)} <span className="text-tx2">/ {f(cap)}</span>{x > cap && <span className="badge bg-ebg text-efg ml-2">over</span>}</span></div><div className="h-2.5 rounded-md bg-bg2 overflow-hidden"><i className="block h-full" style={{ width: `${w}%`, background: x > cap ? "#e8592a" : c }} /></div></div>; })}
+            {B.OtherBudget > 0 && <div className="lab text-tx2 mt-4">{f(B.OtherBudget)} of the budget is set aside for extras. It is not counted as planned spend.</div>}
             <div className="lab text-tx2 mt-4">Currency snapshot: {B.DisplayCurrency} at {B.ExchangeRate} (recorded {B.CreatedAt.slice(0, 10)})</div></div>
           <div className="box flex flex-col gap-2"><div className={`text-xl ${df > 0 ? "text-df" : "text-ok"}`}>{df > 0 ? `Over budget by ${f(df)}` : "Within budget"}</div>
             <div className="text-tx2 flex-1">{df > 0 ? `${v.it.ItineraryName} exceeds your total budget. Review ranked alternatives and accept or reject each one.` : `${v.it.ItineraryName} is within budget with ${f(-df)} to spare.`}</div>

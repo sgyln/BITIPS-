@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { mainDestinations, place } from "@/lib/engine";
+import { destinationOf, place } from "@/lib/engine";
+import { priceText } from "@/lib/pricing";
 import ExtLink from "@/components/ExtLink";
 import useStartPlan from "@/components/useStartPlan";
 import PlaceExtras from "@/components/PlaceExtras";
@@ -13,7 +14,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
   if (!item) return null;
 
   const pl = place(db, item.DestinationID);
-  const main = mainDestinations(db).find((d) => d.Region === pl?.Region);
+  const main = destinationOf(db, pl);
   const isStay = kind === "stay";
   const title = isStay ? item.AccommodationName : item.MealName;
   const img = item.ImageURL || pl?.ImageURL;
@@ -51,13 +52,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
         )}
         <div>
           <div className="text-df font-semibold text-base">
-            {(isStay ? item.PricePerNight : item.Price) == null || (isStay ? item.PricePerNight : item.Price) === ""
-              ? "Price not confirmed"
-              : isStay
-              ? `${fmt(item.PricePerNight)} / night`
-              : Number(item.Price)
-              ? `From ${fmt(item.Price)} / guest`
-              : "Free"}
+            {priceText(item, isStay ? "lodging" : "meal", fmt, db.system_rule)}
           </div>
           {item.Description && <p className="text-tx2 mt-2 leading-relaxed">{item.Description}</p>}
           <div className="mt-3 border-t border-bd">
