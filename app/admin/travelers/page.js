@@ -61,7 +61,6 @@ function Analytics() {
         <Kpi label="Active travelers" value={K.travelers} sub={`${K.newTravelers} joined in range`} delta={K.newGrowth} />
         <Kpi label="Trips planned" value={K.trips} delta={K.tripGrowth} />
         <Kpi label="Average budget per trip" value={peso(K.avgBudget)} delta={K.budgetGrowth} />
-        <Kpi label="Trips booked" value={pct(K.bookingRate)} sub={`was ${pct(K.prevBookingRate)}`} />
         <Kpi label="Average rating given" value={K.ratings ? `${K.avgRating.toFixed(1)} ★` : "No ratings"} sub={`${K.ratings} rating${K.ratings === 1 ? "" : "s"}`} />
         <Kpi label="Over budget" value={K.overBudget} sub={`of ${A.money.length} trips with a budget`} />
       </div>
@@ -104,12 +103,11 @@ function People() {
   const rows = useMemo(() => db.user.filter((u) => u.UserRole === "Traveler").map((u) => {
     const trips = db.itinerary.filter((i) => i.UserID === u.UserID && i.Status !== "Deleted"), ids = new Set(trips.map((i) => i.ItineraryID));
     const ratings = [...(db.itinerary_feedback || []).filter((f) => ids.has(f.ItineraryID) && f.Rating).map((f) => f.Rating), ...(db.listing_review || []).filter((x) => x.UserID === u.UserID).map((x) => x.Rating)];
-    const spent = (db.booking || []).filter((b) => b.UserID === u.UserID && b.BookingStatus !== "Cancelled").reduce((s, b) => s + Number(b.TotalAmount || 0), 0);
     const last = (db.audit_log || []).filter((a) => a.UserID === u.UserID).map((a) => a.ActionDateTime).sort().pop();
     const pref = (db.user_preference || []).find((p) => p.UserID === u.UserID);
-    return { u, name: `${u.FirstName} ${u.LastName}`, trips: trips.length, booked: trips.filter((i) => i.Status === "Booked").length, rating: avg(ratings), nr: ratings.length, spent, last: last || "", likes: pref?.PreferredActivityType || "" };
+    return { u, name: `${u.FirstName} ${u.LastName}`, trips: trips.length, rating: avg(ratings), nr: ratings.length, last: last || "", likes: pref?.PreferredActivityType || "" };
   }), [db]);
-  const cols = [["name", "Traveler"], ["trips", "Trips"], ["booked", "Booked"], ["spent", "Booked value"], ["rating", "Avg rating"], ["last", "Last active"]];
+  const cols = [["name", "Traveler"], ["trips", "Trips"], ["rating", "Avg rating"], ["last", "Last active"]];
   const shown = rows.filter((x) => (st === "All" || x.u.AccountStatus === st) && (!q || `${x.name} ${x.u.Email} ${x.likes}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => sort[1] * (typeof a[sort[0]] === "string" ? a[sort[0]].localeCompare(b[sort[0]]) : a[sort[0]] - b[sort[0]]));
   return (
@@ -118,7 +116,7 @@ function People() {
         <select aria-label="Account status" className="input !w-[160px] !h-10" value={st} onChange={(e) => setSt(e.target.value)}>{["All", "Active", "Suspended", "Deleted"].map((x) => <option key={x}>{x}</option>)}</select>
         <span className="lab text-tx2 self-center">{shown.length} travelers</span></div>
       <div className="box !p-0 overflow-auto"><table className="w-full"><thead><tr>{cols.map(([k, l]) => <th key={k} className="th" aria-sort={sort[0] === k ? (sort[1] > 0 ? "ascending" : "descending") : undefined}><button className="font-semibold" onClick={() => setSort([k, sort[0] === k ? -sort[1] : -1])}>{l}{sort[0] === k ? (sort[1] > 0 ? " ↑" : " ↓") : ""}</button></th>)}<th className="th">Interests</th><th className="th">Status</th></tr></thead>
-        <tbody>{shown.map((x) => <tr key={x.u.UserID}><td className="td"><b>{x.name}</b><div className="lab text-tx2">{x.u.Email}</div></td><td className="td tabular-nums">{x.trips}</td><td className="td tabular-nums">{x.booked}</td><td className="td tabular-nums">{peso(x.spent)}</td><td className="td tabular-nums">{x.nr ? `${x.rating.toFixed(1)} ★ (${x.nr})` : "—"}</td><td className="td whitespace-nowrap">{x.last ? x.last.slice(0, 10) : "—"}</td><td className="td lab text-tx2">{x.likes.split(",").filter(Boolean).join(", ") || "—"}</td><td className="td"><span className={`badge ${x.u.AccountStatus === "Active" ? "bg-ev text-ok" : "bg-ebg text-df"}`}>{x.u.AccountStatus}</span></td></tr>)}</tbody></table>
+        <tbody>{shown.map((x) => <tr key={x.u.UserID}><td className="td"><b>{x.name}</b><div className="lab text-tx2">{x.u.Email}</div></td><td className="td tabular-nums">{x.trips}</td><td className="td tabular-nums">{x.nr ? `${x.rating.toFixed(1)} ★ (${x.nr})` : "—"}</td><td className="td whitespace-nowrap">{x.last ? x.last.slice(0, 10) : "—"}</td><td className="td lab text-tx2">{x.likes.split(",").filter(Boolean).join(", ") || "—"}</td><td className="td"><span className={`badge ${x.u.AccountStatus === "Active" ? "bg-ev text-ok" : "bg-ebg text-df"}`}>{x.u.AccountStatus}</span></td></tr>)}</tbody></table>
         {!shown.length && <div className="p-5 text-tx2">No travelers match.</div>}</div>
       <div className="lab text-tx2">Roles and suspensions are changed under Users.</div>
     </>

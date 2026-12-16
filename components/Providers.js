@@ -24,7 +24,7 @@ export default function Providers({ children }) {
   const [toastS, setToastS] = useState(null);
   const ref = useRef(null), timer = useRef(null), uidRef = useRef(null);
   const queue = useRef(Promise.resolve()), pending = useRef(0), version = useRef(0), stale = useRef(false);
-  const failProvider = useRef(false), failPayment = useRef(false);
+  const failProvider = useRef(false);
 
   const toast = useCallback((msg, label, fn) => {
     clearTimeout(timer.current); setToastS({ msg, label, fn });
@@ -114,7 +114,7 @@ export default function Providers({ children }) {
   const myProfile = async (id) => (await supabase.from("profiles").select("*").eq("auth_id", id).single()).data;
 
   const api = {
-    db, user, isAdmin, prefRow, commit, save, flush, reload, toast, notice, picks, setPicks, draft, setDraft, search, setSearch, failProvider, failPayment,
+    db, user, isAdmin, prefRow, commit, save, flush, reload, toast, notice, picks, setPicks, draft, setDraft, search, setSearch, failProvider,
     signedIn: Boolean(authId),
     cur: prefRow?.DisplayCurrency || "PHP",
     fmt: (n) => money(n, prefRow?.DisplayCurrency || "PHP", (CURS[prefRow?.DisplayCurrency] || CURS.PHP).r),
@@ -149,7 +149,7 @@ export default function Providers({ children }) {
       await flush();
       const { data, error } = await supabase.rpc("delete_my_account");
       if (error) return { error: friendly(error) };
-      setNotice(data?.keptBookedTrips ? "Your account was deleted. Booked trips and their payment records are kept without your name, as the law and our booking partners require." : "Your account was deleted.");
+      setNotice("Your account was deleted.");
       clear(); await supabase.auth.signOut(); router.replace("/login");
       return { ok: true };
     },

@@ -16,7 +16,6 @@ export default function BudgetPage() {
   const T = v.totals, B = v.budget, df = T.deficit, f = v.fmt, pc = Math.abs(Math.round((df / B.TotalBudget) * 1000) / 10), ok = L.filter((x) => x.totals.deficit <= 0).length;
   const stat = (l, val, badge, cls) => <div className="box flex flex-col gap-1"><span className="lab text-tx2">{l}</span><b className="text-[28px] leading-9 tracking-[-.5px]">{val}</b><span className={`badge self-start ${cls}`}>{badge}</span></div>;
   const cats = [["Lodging", T.lodging, B.AccommodationBudget, "#3d6473"], ["Activities", T.activities, B.ActivityBudget, "#f59e0b"], ["Meals", T.meals, B.MealBudget, "#15803d"], ["Transportation", T.transport, B.TransportationBudget, "#e8592a"]];
-  const exp = db.expense.filter((e) => e.ItineraryID === v.it.ItineraryID);
   return (
     <Shell active="Budget">
       <main className="flex-1 overflow-auto p-4 md:p-8"><div className="max-w-[1120px] mx-auto flex flex-col gap-4">
@@ -34,9 +33,8 @@ export default function BudgetPage() {
             <div className="lab text-tx2 mt-4">Currency snapshot: {B.DisplayCurrency} at {B.ExchangeRate} (recorded {B.CreatedAt.slice(0, 10)})</div></div>
           <div className="box flex flex-col gap-2"><div className={`text-xl ${df > 0 ? "text-df" : "text-ok"}`}>{df > 0 ? `Over budget by ${f(df)}` : "Within budget"}</div>
             <div className="text-tx2 flex-1">{df > 0 ? `${v.it.ItineraryName} exceeds your total budget. Review ranked alternatives and accept or reject each one.` : `${v.it.ItineraryName} is within budget with ${f(-df)} to spare.`}</div>
-            {df > 0 && v.it.Status !== "Booked" ? <><button className="btn-p" onClick={() => setM("opt")}>Optimize Plan</button><button className="btn" onClick={() => setM("edit")}>Adjust Budget</button></> : <button className="btn-p" onClick={() => r.push(`/trips/${v.it.ItineraryID}`)}>Open itinerary</button>}</div>
+            {df > 0 ? <><button className="btn-p" onClick={() => setM("opt")}>Optimize Plan</button><button className="btn" onClick={() => setM("edit")}>Adjust Budget</button></> : <button className="btn-p" onClick={() => r.push(`/trips/${v.it.ItineraryID}`)}>Open itinerary</button>}</div>
         </div>
-        {exp.length > 0 && <div className="box"><h2 className="text-lg font-semibold mb-2">Recorded expenses (simulated)</h2>{exp.map((e) => <div key={e.ExpenseID} className="row"><span>{e.ExpenseCategory}<span className="lab text-tx2 ml-2">{e.ExpenseDate} · {e.PaymentMethod}</span></span><b>{f(e.ExpenseAmount)}</b></div>)}</div>}
       </div></main>
       {m === "opt" && <AdjustModal itId={v.it.ItineraryID} onClose={() => setM(null)} onEdit={() => setM("edit")} />}
       {m === "edit" && <EditModal itId={v.it.ItineraryID} onClose={() => setM(null)} />}

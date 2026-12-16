@@ -49,7 +49,7 @@ const db = {
   user: [{ UserID: 1, UserRole: "Traveler", AccountStatus: "Active", CreatedAt: "2026-11-02" }, { UserID: 2, UserRole: "Traveler", AccountStatus: "Active", CreatedAt: "2026-08-01" }, { UserID: 9, UserRole: "Administrator", AccountStatus: "Active" }],
   destination: [{ DestinationID: 1, DestinationName: "Bacolod City", Region: "Bacolod Metro" }, { DestinationID: 2, DestinationName: "Dumaguete City", Region: "Dumaguete" }],
   itinerary: [
-    { ItineraryID: 10, UserID: 1, DestinationID: 1, Status: "Booked", CreatedAt: "2026-12-01T02:00:00Z", ItineraryName: "A" },
+    { ItineraryID: 10, UserID: 1, DestinationID: 1, Status: "Draft", CreatedAt: "2026-12-01T02:00:00Z", ItineraryName: "A" },
     { ItineraryID: 11, UserID: 2, DestinationID: 1, Status: "Validated", CreatedAt: "2026-12-05T02:00:00Z", ItineraryName: "B" },
     { ItineraryID: 12, UserID: 2, DestinationID: 2, Status: "Over Budget", CreatedAt: "2026-12-08T02:00:00Z", ItineraryName: "C" },
     { ItineraryID: 13, UserID: 9, DestinationID: 2, Status: "Draft", CreatedAt: "2026-12-08T02:00:00Z", ItineraryName: "Admin test" },
@@ -79,7 +79,6 @@ test("analytics: Philippine time is UTC+8 and the comparison period has the same
 test("analytics: only traveler trips count, and over-budget trips are found", () => {
   const A = travelerAnalytics(db, { from: "2026-12-01", to: "2026-12-10" });
   assert.equal(A.kpi.trips, 3);
-  assert.equal(A.kpi.bookingRate, 1 / 3);
   assert.deepEqual(A.destinations[0], ["Bacolod City", 2]);
   assert.deepEqual(A.overBudget.map((m) => m.id), [12]);
   assert.equal(A.kpi.avgRating, 4.5); // the dataset review (no user) is not a traveler's rating

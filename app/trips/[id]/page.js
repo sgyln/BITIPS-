@@ -25,17 +25,16 @@ import { daysBetween } from "@/lib/engine";
 import { costFor, priceText } from "@/lib/pricing";
 
 const SLOTS = [["M", "Morning", "bg-mo"], ["A", "Afternoon", "bg-af"], ["E", "Evening", "bg-ev"]];
-const STATUS_CLS = { "In progress": "bg-mo text-efg", Completed: "bg-ev text-ok", Skipped: "bg-bg2 text-tx2", Cancelled: "bg-bg2 text-tx2", Booked: "bg-violet-100 text-violet-700" };
+const STATUS_CLS = { "In progress": "bg-mo text-efg", Completed: "bg-ev text-ok", Skipped: "bg-bg2 text-tx2", Cancelled: "bg-bg2 text-tx2" };
 const slotOf = (t) => (toMin(t) < 720 ? "M" : toMin(t) < 1020 ? "A" : "E");
 
 export default function StudioPage() {
   const { id } = useParams(), itId = Number(id), r = useRouter(), A = useApp(), { db, commit, toast, failProvider } = A;
   const [day, setDay] = useState(0), [m, setM] = useState(null), [busy, setBusy] = useState(false);
   const v = viewTrip(db, itId);
-  const locked = v?.it.Status === "Booked";
   // Plan = shape the itinerary (swap, add, lodging). Track = use it on the trip (start, done, skip, review).
   const tdy = new Date().toISOString().slice(0, 10);
-  const [mode, setMode] = useState(() => (locked || (v && v.it.StartDate <= tdy) ? "Track" : "Plan"));
+  const [mode, setMode] = useState(() => (v && v.it.StartDate <= tdy ? "Track" : "Plan"));
   const [show, setShow] = useState("All");
   const [prompt, setPrompt] = useState(null);
   // Which day (if any) just finished: every stop done, skipped or cancelled. Worked out before the
@@ -51,14 +50,13 @@ export default function StudioPage() {
   useEffect(() => {
     const h = (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || m || e.metaKey || e.ctrlKey) return;
-      if (e.key === "a" && !locked) setM({ k: "add" });
+      if (e.key === "a") setM({ k: "add" });
       if (e.key === "f") { failProvider.current = !failProvider.current; toast(failProvider.current ? "Failure simulation ON: provider outage" : "Failure simulation off"); }
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
-  }, [m, locked, failProvider, toast]);
+  }, [m, failProvider, toast]);
   if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Trip not found"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><p className="text-tx2 mt-1">It may have been deleted, or the link is wrong.</p><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
   const { it, totals: T, fmt } = v, D = v.days[Math.min(day, v.days.length - 1)], close = () => setM(null), df = T.deficit;
-  const booked = it.Status === "Booked";
   const isLast = D.date === v.days[v.days.length - 1].date;
   const doneCount = D.stops.filter((s) => s.item.ItemStatus === "Completed").length;
   const skippedCount = D.stops.filter((s) => ["Skipped", "Cancelled"].includes(s.item.ItemStatus)).length;
@@ -138,7 +136,7 @@ export default function StudioPage() {
           <div className="flex justify-between items-center gap-3 flex-wrap">
             <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{v.dest.DestinationName} · {dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""}</div></div>
             <div className="flex gap-2 flex-wrap items-center">
-              {!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>}
+              <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>
               <MoreMenu items={[
                 [busy ? "Checking availability…" : "Check availability", refresh, busy],
                 ["Getting around", () => r.push(`/trips/${itId}/getting-around?day=${day}`)],
@@ -155,7 +153,7 @@ export default function StudioPage() {
             </div>
             {mode === "Track" && D.stops.length > 0 && <span className="flex items-center gap-2 flex-wrap"><span className="lab text-tx2">{doneCount} of {D.stops.length} done</span>{dayResolved && !dayRated && <button className="btn-sm" onClick={() => setPrompt({ k: "day" })}>★ Rate Day {day + 1}</button>}{dayResolved && dayRated && <span className="badge bg-ev text-ok">Day rated</span>}</span>}
           </div>
-          {mode === "Plan" && !booked && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
+          {mode === "Plan" && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
           {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">{v.days.map((x, i) => <button key={x.date} className={`chip shrink-0 !py-1.5 text-left ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}><span className="block leading-tight">Day {i + 1}</span><span className={`block lab font-normal ${i === day ? "text-white/75" : "text-tx2"}`}>{fDate(x.date, { weekday: "short", month: "short", day: "numeric" })}</span></button>)}</div>
           {mode === "Track" && D.stops.length > 0 && doneCount + skippedCount > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
@@ -171,7 +169,7 @@ export default function StudioPage() {
                       <div className={`bg-white rounded-2xl p-3 flex items-center gap-3 ${finished ? "opacity-60" : ""}`}>
                         <div className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-bg2">{st === "Completed" ? <span className="text-ok font-semibold">✓</span> : <Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} size={20} />}</div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          {mode === "Plan" && !booked
+                          {mode === "Plan"
                             ? <button type="button" className="lab text-br self-start hover:underline" aria-label={`Change time for ${s.name}, now ${fT(s.item.StartTime)}`} onClick={() => setM({ k: "time", item: s.item, name: s.name, row: s.row })}>{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))} ✎</button>
                             : <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>}
                           <button type="button" className="font-semibold truncate text-left hover:underline" onClick={() => setM({ k: "info", kind: s.kind, row: s.row, name: s.name, pl: s.pl })}>{s.name}</button>
@@ -184,7 +182,7 @@ export default function StudioPage() {
                               {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doDone(s)}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
                             </>
                           )}
-                          {mode === "Plan" && !booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" aria-label={`Remove ${s.name}`} onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
+                          {mode === "Plan" && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" aria-label={`Remove ${s.name}`} onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
                         </div>
                       </div>
                     </div>); })}
@@ -197,17 +195,16 @@ export default function StudioPage() {
               <div className="lab text-tx2">Lodging tonight</div>
               {D.stay ? <><button type="button" className="font-semibold truncate text-left hover:underline block max-w-full" onClick={() => setM({ k: "info", kind: "lodging", row: D.stay.row, name: D.stay.row.AccommodationName, pl: D.stay.pl })}>{D.stay.row.AccommodationName}</button><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
             </div>
-            {mode === "Plan" && !booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
+            {mode === "Plan" && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
-          {mode === "Plan" && !booked && <div className="flex gap-2 flex-wrap max-w-[660px]"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="text-tx2 text-xs font-medium hover:text-tx px-2" onClick={doRegenDay}>↻ Rebuild this day</button></div>}
+          {mode === "Plan" && <div className="flex gap-2 flex-wrap max-w-[660px]"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="text-tx2 text-xs font-medium hover:text-tx px-2" onClick={doRegenDay}>↻ Rebuild this day</button></div>}
           {D.stops.length > 0 && <Link href={`/trips/${itId}/getting-around?day=${day}`} className="max-w-[660px] card-hover flex items-center gap-3 px-4 py-3">
             <span className="w-10 h-10 rounded-xl grid place-items-center bg-bg2 shrink-0"><Icon t="Map" size={20} /></span>
             <span className="flex-1 min-w-0"><b className="block">Getting around</b><span className="lab text-tx2 block truncate">{D.legs.length ? `${D.legs.length} ride${D.legs.length > 1 ? "s" : ""} today by ${(D.legs.find((g) => !g.boat)?.mode || "local transport").toLowerCase()} · ${fmt(D.legs.reduce((n, g) => n + (g.cost || 0), 0))}` : "No rides needed today"} · bus, boat and fare options</span></span>
             <span className="text-tx2" aria-hidden="true">→</span>
           </Link>}
-          {!D.stops.length && <div className="note">This day is empty.{!booked && <> <button className="text-br font-medium hover:underline" onClick={() => { setMode("Plan"); setM({ k: "add" }); }}>Add an activity</button></>}</div>}
+          {!D.stops.length && <div className="note">This day is empty. <button className="text-br font-medium hover:underline" onClick={() => { setMode("Plan"); setM({ k: "add" }); }}>Add an activity</button></div>}
           {mode === "Track" && D.stops.length > 0 && show !== "All" && !D.stops.some((s) => matchShow(s.item.ItemStatus)) && <div className="note">Nothing in “{show === "Todo" ? "To do" : show}” for Day {day + 1}. <button className="text-br font-medium hover:underline" onClick={() => setShow("All")}>Show all</button></div>}
-          {booked && mode === "Plan" && <div className="note">This trip is booked, so it can't be edited.</div>}
         </main>
         <MapView stops={stops} legs={D.legs} className="h-[340px] shrink-0 lg:h-auto" />
       </div>
@@ -218,8 +215,7 @@ export default function StudioPage() {
         </div>
         <button className="text-br text-xs font-medium hover:underline" aria-expanded={m?.k === "brk"} onClick={() => setM(m?.k === "brk" ? null : { k: "brk" })}>Breakdown</button>
         <span className="flex-1" />
-        {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
-        {booked ? <Link href={`/trips/${itId}/receipt`} className="btn-sm flex items-center">View receipt</Link> : <Link href={`/trips/${itId}/checkout`} className="btn-p !h-10 !px-5 flex items-center">Book trip</Link>}
+        {df > 0 ? <button className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
         {m?.k === "brk" && <div className="absolute bottom-full left-4 md:left-8 mb-2 w-[260px] bg-card border border-bd rounded-2xl shadow-xl p-3 z-[600] fx-modal-pop">
           {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
           {T.contingency > 0 && <div className="flex justify-between py-1.5 border-t border-bd mt-1 text-tx2"><span>Set aside for extras (not planned)</span><span>{fmt(T.contingency)}</span></div>}

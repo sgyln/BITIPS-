@@ -28,7 +28,7 @@ function GettingAround() {
   const v = viewTrip(db, itId);
   const [day, setDay] = useState(() => Math.max(0, Number(sp.get("day") || 0)));
   if (!v || v.it.UserID !== user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Getting around"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
-  const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule, booked = it.Status === "Booked";
+  const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule;
   const cat = catalog(db, regionOf(db, it));
   const types = new Map();
   compareTransportOptions(localTransports(cat), { travelers: trav }).forEach(({ option: t }) => { if (!types.has(t.TransportType)) types.set(t.TransportType, t); });
@@ -58,13 +58,13 @@ function GettingAround() {
 
           <section className="box">
             <h2 className="font-semibold text-lg">How you'll get between stops</h2>
-            <p className="text-tx2 text-sm">Your budget counts this choice for every ride. {booked ? "This trip is booked, so the choice is fixed." : "Pick another and the fares update right away."}</p>
+            <p className="text-tx2 text-sm">Your budget counts this choice for every ride. Pick another and the fares update right away.</p>
             <div role="radiogroup" aria-label="How you'll get between stops" className="grid sm:grid-cols-3 gap-3 mt-3">
               {options.map(({ t, ride, total }) => {
                 const on = t.TransportType === current;
                 return (
-                  <button key={t.TransportID} type="button" role="radio" aria-checked={on} disabled={booked} onClick={() => choose(t.TransportType)}
-                    className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""} disabled:cursor-default`}>
+                  <button key={t.TransportID} type="button" role="radio" aria-checked={on} onClick={() => choose(t.TransportType)}
+                    className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
                     <span className="flex items-center justify-between gap-2"><b>{LABEL[t.TransportType] || t.TransportType}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest cost</span>}</span>
                     <span className="lab text-tx2">{costBreakdown(t, "transport", trav, fmt, R)}</span>
                     <span className="text-sm">{fmt(ride)} a ride · <b>{fmt(total)}</b> for the trip</span>

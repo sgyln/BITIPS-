@@ -11,15 +11,15 @@ import { dateRange, place } from "@/lib/engine";
 const LABEL = {
   ITINERARY_GENERATED: "Trip built", MANUAL_ITINERARY_CREATED: "Empty trip created", ITINERARY_UPDATED: "Trip details changed",
   ITINERARY_DELETED: "Trip deleted", DAY_REGENERATED: "Day rebuilt", BUDGET_ADJUSTED: "Budget adjustments accepted",
-  LODGING_CHANGED: "Lodging changed", PDF_EXPORT: "PDF saved", BOOKING_CONFIRMED: "Trip booked", PAYMENT_SUCCESS: "Payment made",
+  LODGING_CHANGED: "Lodging changed", PDF_EXPORT: "PDF saved",
   PREFERENCES_UPDATED: "Preferences saved", SETTINGS_UPDATED: "Settings changed", PROFILE_UPDATED: "Profile changed",
   LOGIN: "Signed in", LOGOUT: "Signed out", ACCOUNT_CREATED: "Account created",
 };
 const nice = (t) => LABEL[t] || String(t || "").toLowerCase().replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const how = (it) => (it.PlanningMode === "Manual" ? "Planned myself" : it.PreferenceSource === "Trip" ? "From trip questions" : it.PlanningMode === "ExploreAndGenerate" ? "From saved places and preferences" : "From saved preferences");
 const today = () => new Date().toISOString().slice(0, 10);
-const stateOf = (it) => (it.Status === "Deleted" ? "Deleted" : it.Status === "Booked" ? "Booked" : it.EndDate < today() ? "Finished" : "Planned");
-const STATE_CLS = { Deleted: "bg-bg2 text-tx2", Booked: "bg-violet-100 text-violet-700", Finished: "bg-ev text-ok", Planned: "bg-af text-br" };
+const stateOf = (it) => (it.Status === "Deleted" ? "Deleted" : it.EndDate < today() ? "Finished" : "Planned");
+const STATE_CLS = { Deleted: "bg-bg2 text-tx2", Finished: "bg-ev text-ok", Planned: "bg-af text-br" };
 
 export default function HistoryPage() {
   const { db, user } = useApp();
@@ -42,7 +42,7 @@ export default function HistoryPage() {
         </div>
 
         {view === "Trips" && <>
-          <Chips small options={["All", "Planned", "Booked", "Finished", "Deleted"].map((s) => [s, s === "All" ? "All trips" : s, count(s)])} value={state} onChange={setState} />
+          <Chips small options={["All", "Planned", "Finished", "Deleted"].map((s) => [s, s === "All" ? "All trips" : s, count(s)])} value={state} onChange={setState} />
           {shown.map((t) => { const st = stateOf(t); return (
             <div key={t.ItineraryID} className="box flex flex-wrap items-center gap-3 justify-between">
               <div className="min-w-0">

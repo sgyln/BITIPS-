@@ -30,7 +30,6 @@ export default function AdminDashboard() {
   const A = useMemo(() => travelerAnalytics(db, { from, to }), [db, from, to]), I = insights(A, (n) => "₱" + Math.round(n).toLocaleString("en-US"));
   const openFb = (db.itinerary_feedback || []).filter((f) => !(db.feedback_action || []).some((a) => a.FeedbackID === f.FeedbackID && a.ActionType === "AdminReviewed"));
   const pendingV = (db.listing_verification_request || []).filter((v) => v.Status === "Pending").length;
-  const revenue = (db.booking || []).filter((b) => b.BookingStatus !== "Cancelled" && (!from || String(b.BookingDate).slice(0, 10) >= from) && (!to || String(b.BookingDate).slice(0, 10) <= to)).reduce((s, b) => s + Number(b.TotalAmount || 0), 0);
   const peso = (n) => "₱" + Math.round(n).toLocaleString("en-US");
   const generate = () => { setGen(new Date().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })); commit((d) => audit(d, user.UserID, "REPORT_GENERATED", `Analytics ${from || "start"} to ${to || "now"}`)); toast("Analytics report generated"); };
   const csv = () => {
@@ -47,7 +46,6 @@ export default function AdminDashboard() {
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
           <Kpi label="Active travelers" value={A.kpi.travelers} sub={`${A.kpi.newTravelers} new`} delta={A.kpi.newGrowth} />
           <Kpi label="Trips planned" value={A.kpi.trips} delta={A.kpi.tripGrowth} />
-          <Kpi label="Booked value" value={peso(revenue)} sub={`${pct(A.kpi.bookingRate)} of trips booked`} />
           <Kpi label="Average rating" value={A.kpi.ratings ? `${A.kpi.avgRating.toFixed(1)} ★` : "—"} sub={`${A.kpi.ratings} ratings`} />
           <Kpi label="Audit events" value={R.audits} />
         </div>

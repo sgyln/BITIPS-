@@ -25,7 +25,7 @@ update public.profiles set "UserRole" = 'Administrator' where "Email" = 'you@exa
 ```
 
 ## Backend
-`supabase/migrations/` holds the schema, Row Level Security, the server-side sandbox payment (`pay_itinerary`), the image bucket and the pilot catalog.
+`supabase/migrations/` holds the schema, Row Level Security, the image bucket and the pilot catalog.
 `lib/db.js` loads the rows a user may read and writes each change as one transaction through `apply_changes` (still subject to RLS).
 
 ### Destinations, places and pricing units (migrations 0008 to 0010)
@@ -47,21 +47,20 @@ Apply `0008_catalog_hierarchy.sql`, `0009_pricing_units.sql` and `0010_admin_aut
 | **Process 4.0 Rule-based generation, validation, suggestions** | `generate()` filters by preferences, sequences Morning/Afternoon/Evening blocks, enforces **opening/closing hours**, durations and **transit times**; `suggestAdjustments()` ranks cheaper alternatives by **preference match, budget benefit, schedule fit, data completeness, route fit** (weights editable in `/admin/settings`); traveler **accepts or rejects each** suggestion in the Optimize modal; nothing is removed without consent; plan is recalculated and revalidated |
 | **Process 5.0 Map & Routes** (Leaflet + OpenStreetMap) | `components/MapView.js`: OSM tiles, numbered markers, route polylines with km/min, worldwide pan + search (Nominatim), Boat-access places show the "route unavailable · ocean boundary" state; `/map`; `ROUTE` rows rebuilt on every change |
 | **Process 6.0 Provider Inventory Query** (Mock Provider API, cache, catalog fallback) | `app/api/provider/availability/route.js`; `lib/provider.js` writes `AVAILABILITY`; outage → cached records → catalog status; "Check availability" button; unavailable items are never scheduled |
-| **Process 7.0 Digital Payment** (mock GCash, Maya, card; test tokens) | `/trips/[id]/checkout`, database function `pay_itinerary` (rejects non-`tok_test_` tokens). Creates `BOOKING` (Pending→Confirmed), `TRANSACTION`, `EXPENSE` rows; itinerary becomes **Booked**; receipt page |
 | **Process 8.0 Admin Dashboard & Analytics** | `/admin`: report request (date range) → aggregation over users, itineraries, budgets, transactions, audit → destination popularity, preference mix, spending trends, peak dates; CSV export |
-| **Audit log (D7)** | `/admin/audit`; every login, registration, preference/profile change, catalog edit, booking, PDF export and rule change is logged |
+| **Audit log (D7)** | `/admin/audit`; every login, registration, preference/profile change, catalog edit, PDF export and rule change is logged |
 | **Process 9.0 PDF export** | `lib/pdf.js`: schedule, route overview, itemised expenses, simulated transaction reference; records a `PDF_REPORT` row |
 | **ERD / Data Dictionary (17 entities, 3NF)** | `db/schema.sql` is **generated directly from the dictionary tables** (types, PK/FK/UQ/NN); `lib/db.js` keeps the same 17 tables and field names; `db/seed.sql` = pilot catalog |
-| **Out of scope** (no live payments, no GDS/PMS, no generative AI, no turn-by-turn) | Respected: payments are sandbox-only, the generator is deterministic, no AI model is used |
+| **Out of scope** (no live payments, no GDS/PMS, no generative AI, no turn-by-turn) | Respected: there is no trip booking or payment, the generator is deterministic, no AI model is used |
 | **Limitations** (curated pilot coverage) | Dumaguete is map-browse only ("Map browsing only" screen) |
 
 ### Extensions beyond the dictionary (flagged `EXTENSION` in `schema.sql`)
 `DESTINATION.Accessibility`, `*.DataStatus`, `MEAL_OPTION.Cuisine`, `ITINERARY.Origin / NumberOfTravelers`, `TRIP_BUDGET.DisplayCurrency / ExchangeRate`, `USER_PREFERENCE.TravelPace / DisplayCurrency / Language / Notify*`. These carry intake parameters and Figma settings the dictionary doesn't list.
 
 ## Limitations
-- Payments and provider availability are simulations; no money moves.
+- Trip booking and payment are not part of the system. Provider availability is a simulation.
 - **Catalog coordinates and prices are approximate pilot data**; Administrators maintain them. Verify before real planning.
-- Route and schedule calculations run in the browser. The database prices bookings and enforces access.
+- Route and schedule calculations run in the browser. The database enforces access.
 - Failed sign-ins are not written to the app's audit log (see Supabase Auth logs).
 - Inter-city transport is not modelled. The Mobile Traveler App module is not part of this repository.
 - `db/*.sql` is the original MySQL data-dictionary export, kept for the document; the live schema is in `supabase/migrations/`.

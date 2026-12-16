@@ -10,7 +10,7 @@ import { dateRange, mainDestinations, viewTrip } from "@/lib/engine";
 import { audit } from "@/lib/db";
 
 const today = () => new Date().toISOString().slice(0, 10);
-// When a trip is, relative to today. Booked is a separate, orthogonal state.
+// When a trip is, relative to today.
 const phaseOf = (it) => (it.EndDate < today() ? "Past" : it.StartDate <= today() ? "Ongoing" : "Upcoming");
 
 const SORTS = [["new", "Recently created"], ["soon", "Start date: soonest"], ["late", "Start date: latest"], ["cost-low", "Cost: low to high"], ["cost-high", "Cost: high to low"]];
@@ -22,14 +22,13 @@ export default function TripsPage() {
 
   const trips = db.itinerary.filter((i) => i.UserID === user.UserID && i.Status !== "Deleted").sort((a, b) => b.ItineraryID - a.ItineraryID).map((i) => viewTrip(db, i.ItineraryID));
   const over = (v) => v.totals.deficit > 0;
-  const isBooked = (v) => v.it.Status === "Booked";
   const first = mainDestinations(db).find((d) => d.Status === "Active")?.DestinationID;
   const dests = [...new Set(trips.map((v) => v.dest.DestinationName))].sort();
 
   const s = q.trim().toLowerCase();
   const byText = (v) => !s || `${v.it.ItineraryName} ${v.dest.DestinationName}`.toLowerCase().includes(s);
   const byWhen = (v) => when === "All" || phaseOf(v.it) === when;
-  const byState = (v) => state === "All" || (state === "Booked" ? isBooked(v) : state === "Not booked" ? !isBooked(v) : state === "Over budget" ? over(v) : !over(v));
+  const byState = (v) => state === "All" || (state === "Over budget" ? over(v) : !over(v));
   const byDest = (v) => dest === "All" || v.dest.DestinationName === dest;
   const L = trips.filter((v) => byText(v) && byWhen(v) && byState(v) && byDest(v)).sort((a, b) =>
     sort === "soon" ? a.it.StartDate.localeCompare(b.it.StartDate)
@@ -73,7 +72,7 @@ export default function TripsPage() {
             pills={pills.filter((p) => p.key !== "w" && p.key !== "q")} onClearAll={reset}
           >
             <Select label="Destination" value={dest} onChange={setDest} options={[["All", "All destinations"], ...dests.map((d) => [d, d])]} />
-            <Select label="Budget and booking" value={state} onChange={setState} options={[["All", "Any status"], ["Within budget", "Within budget"], ["Over budget", "Over budget"], ["Booked", "Booked"], ["Not booked", "Not booked yet"]]} />
+            <Select label="Budget" value={state} onChange={setState} options={[["All", "Any status"], ["Within budget", "Within budget"], ["Over budget", "Over budget"]]} />
             <Select label="Sort" value={sort} onChange={setSort} options={SORTS} />
           </FilterBar>
         )}
@@ -95,9 +94,9 @@ export default function TripsPage() {
               </div>
               <div className="flex justify-between items-center gap-2 p-4 pt-3 mt-auto">
                 <span className="flex gap-1.5 flex-wrap">
-                  {over(v) ? <span className="badge bg-ebg text-efg">Over budget</span> : isBooked(v) ? <span className="badge bg-violet-100 text-violet-700">Booked</span> : <span className={`badge ${ph === "Ongoing" ? "bg-mo text-efg" : ph === "Past" ? "bg-bg2 text-tx2" : "bg-af text-br"}`}>{ph}</span>}
+                  {over(v) ? <span className="badge bg-ebg text-efg">Over budget</span> : <span className={`badge ${ph === "Ongoing" ? "bg-mo text-efg" : ph === "Past" ? "bg-bg2 text-tx2" : "bg-af text-br"}`}>{ph}</span>}
                 </span>
-                <span className="whitespace-nowrap">{!isBooked(v) && <button className="text-tx2 hover:text-df mr-3 text-xs" onClick={() => setDel(v)}>Delete</button>}<Link href={`/trips/${v.it.ItineraryID}`} className="text-br font-medium">Open →</Link></span>
+                <span className="whitespace-nowrap"><button className="text-tx2 hover:text-df mr-3 text-xs" onClick={() => setDel(v)}>Delete</button><Link href={`/trips/${v.it.ItineraryID}`} className="text-br font-medium">Open →</Link></span>
               </div>
             </div>
           ); })}</div>
