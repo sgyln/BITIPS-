@@ -6,6 +6,7 @@ import { useApp } from "@/components/Providers";
 import { daysBetween, itemsOf, regionOf, viewTrip } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
 import { lodgingOptions, nightsOf, setLodging } from "@/lib/lodging";
+import { costBreakdown } from "@/lib/pricing";
 
 // Traveler picks where to stay: the same lodging for every night, or just one night.
 export default function LodgingModal({ itId, date, dayNo, onClose }) {
@@ -35,7 +36,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
   return (
     <Modal onClose={onClose} wide>
       <h2 className="text-[22px] font-semibold">Choose your lodging</h2>
-      <p className="text-tx2">Prices are per night for {v.it.NumberOfTravelers} traveler{v.it.NumberOfTravelers > 1 ? "s" : ""} ({Math.ceil(v.it.NumberOfTravelers / 2)} room{Math.ceil(v.it.NumberOfTravelers / 2) > 1 ? "s" : ""}).</p>
+      <p className="text-tx2">Each price is for {v.it.NumberOfTravelers} traveler{v.it.NumberOfTravelers > 1 ? "s" : ""}, with as many rooms as that stay needs for your group.</p>
       {canSplit && <div className="flex gap-2 flex-wrap mt-3">
         <button className={`chip ${scope === "all" ? "chip-on" : ""}`} onClick={() => { setScope("all"); setSel(null); }}>All {nights.length} nights</button>
         <button className={`chip ${scope === "one" ? "chip-on" : ""}`} onClick={() => { setScope("one"); setSel(null); }}>Day {dayNo} night only</button>
@@ -53,7 +54,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
                 </div>
                 <div className="text-right shrink-0">
                   <div className="font-semibold">{v.fmt(total)}</div>
-                  <div className="lab text-tx2">{v.fmt(o.perNight)} / night</div>
+                  <div className="lab text-tx2">{costBreakdown(o.row, "lodging", v.it.NumberOfTravelers, v.fmt, db.system_rule)} / night</div>
                 </div>
               </div>
               <div className="flex gap-2 mt-1.5 flex-wrap">

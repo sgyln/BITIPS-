@@ -28,6 +28,13 @@ update public.profiles set "UserRole" = 'Administrator' where "Email" = 'you@exa
 `supabase/migrations/` holds the schema, Row Level Security, the server-side sandbox payment (`pay_itinerary`), the image bucket and the pilot catalog.
 `lib/db.js` loads the rows a user may read and writes each change as one transaction through `apply_changes` (still subject to RLS).
 
+### Destinations, places and pricing units (migrations 0008 to 0010)
+Apply `0008_catalog_hierarchy.sql`, `0009_pricing_units.sql` and `0010_admin_authorization.sql` **before** deploying the code that uses them. The admin catalog form writes `DestinationKind`, `PricingUnit` and `UnitCapacity`, which don't exist until they run.
+- **Destinations and places:** `destination.DestinationKind` is `Destination` (a city or area you plan a trip to) or `Place` (an attraction or establishment inside one, linked by `ParentDestinationID`). Only destinations get a trip estimate, and trips can only start from one. The old "(main destination)" note is moved into this column.
+- **Pricing units:** every activity, meal, stay and transport row has a `PricingUnit` (`PerPerson`, `PerRoomPerNight`, `PerVehicle`, `PerGroup`, `PerTrip`, `Free`) and an optional `UnitCapacity`. `lib/pricing.js` and the database function `public.unit_cost` use the same rule, so the planner, budget and payment agree. A missing price shows as "Price not listed", never as free.
+- **One traveler catalog:** `lib/catalog.js` decides which rows travelers see and why the rest are hidden. Explore, Browse, destination pages, the planner and the admin "Travelers see" column all use it.
+- **Admin checks in the database:** catalog, price, role, account status, verification and rule changes are written to the audit log by triggers, so the browser can't skip or forge them. Rules are validated in the database too.
+
 ## Traceability to the document
 | Document | Implementation |
 |---|---|

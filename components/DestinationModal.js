@@ -3,7 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { Ends, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
-import { activeActivities, mainDestinations } from "@/lib/engine";
+import { activeActivities, destinationOf } from "@/lib/engine";
+import { priceText } from "@/lib/pricing";
+import { cleanDescription } from "@/lib/catalog";
 import useStartPlan from "@/components/useStartPlan";
 import ExtLink from "@/components/ExtLink";
 import PoiModal from "@/components/PoiModal";
@@ -13,7 +15,7 @@ export default function DestinationModal({ d, onClose }) {
   const start = useStartPlan();
   const [selPoi, setSelPoi] = useState(null);
   const here = activeActivities(db).filter((a) => a.DestinationID === d.DestinationID);
-  const main = mainDestinations(db).find((m) => m.Region === d.Region);
+  const main = destinationOf(db, d);
 
   return (
     <>
@@ -26,7 +28,7 @@ export default function DestinationModal({ d, onClose }) {
           <img src={d.ImageURL} alt={d.DestinationName} className="w-full h-[220px] object-cover rounded-2xl mt-3" />
         )}
         <p className="mt-3 text-tx leading-relaxed">
-          {(d.Description || "").replace(/\s*\(main destination\)$/, "") || "Explore curated activities, stays, and dining in this destination."}
+          {cleanDescription(d) || "Explore curated activities, stays, and dining in this destination."}
         </p>
         {d.LinkURL && (
           <div className="mt-2 mb-1">
@@ -62,7 +64,7 @@ export default function DestinationModal({ d, onClose }) {
                     <div className="lab text-tx2">{a.ActivityType}</div>
                   </div>
                   <span className="text-br font-medium whitespace-nowrap text-xs">
-                    {a.ActivityCost ? fmt(a.ActivityCost) : "Free"} →
+                    {priceText(a, "activity", fmt, db.system_rule)} →
                   </span>
                 </button>
               ))}

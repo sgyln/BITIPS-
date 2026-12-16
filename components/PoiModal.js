@@ -4,7 +4,8 @@ import PlaceExtras from "@/components/PlaceExtras";
 import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
-import { fD, fT, mainDestinations, place } from "@/lib/engine";
+import { destinationOf, fD, fT, place } from "@/lib/engine";
+import { priceText } from "@/lib/pricing";
 import ExtLink from "@/components/ExtLink";
 import useStartPlan from "@/components/useStartPlan";
 
@@ -12,7 +13,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
   const { db, fmt, picks, setPicks, toast } = useApp();
   const start = useStartPlan();
   const pl = place(db, a.DestinationID);
-  const main = mainDestinations(db).find((d) => d.Region === pl?.Region);
+  const main = destinationOf(db, pl);
   const queued = picks.includes(a.ActivityID);
   const planHere = onPlan || (() => start(main?.DestinationID));
 
@@ -59,7 +60,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
         )}
         <div>
           <div className="text-df font-semibold text-base">
-            {a.ActivityCost == null || a.ActivityCost === "" ? "Price not confirmed" : Number(a.ActivityCost) ? `From ${fmt(a.ActivityCost)} / guest` : "Free entry"}
+            {(() => { const t = priceText(a, "activity", fmt, db.system_rule); return t === "Free" ? "Free entry" : t; })()}
           </div>
           {a.Description && <p className="text-tx2 mt-2 leading-relaxed">{a.Description}</p>}
           <div className="mt-3 border-t border-bd">

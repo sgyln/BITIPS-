@@ -3,12 +3,12 @@ import { useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import { useApp } from "@/components/Providers";
 import { Ends, Modal } from "@/components/ui";
-import { audit, now } from "@/lib/db";
+import { now } from "@/lib/db";
 
 export default function UsersPage() {
   const { db, user: me, save, toast } = useApp(), [q, setQ] = useState(""), [ask, setAsk] = useState(null);
   const rows = db.user.filter((u) => !q || `${u.FirstName} ${u.LastName} ${u.Email}`.toLowerCase().includes(q.toLowerCase()));
-  const upd = async (u, patch, what) => { const error = await save((d) => { Object.assign(d.user.find((x) => x.UserID === u.UserID), patch, { UpdatedAt: now() }); audit(d, me.UserID, "USER_ADMIN", `${what}: ${u.Email}`); }); toast(error || "User updated"); };
+  const upd = async (u, patch, what) => { const error = await save((d) => { Object.assign(d.user.find((x) => x.UserID === u.UserID), patch, { UpdatedAt: now() }); }); toast(error || "User updated"); }; // The role or status change is recorded by the database (migration 0010).
   return (
     <AdminShell active="Users">
       <div className="max-w-[1100px] flex flex-col gap-4">

@@ -20,6 +20,7 @@ import { processFeedback } from "@/lib/feedback";
 import { filterGroupMeals, summarizeGroupRequirements } from "@/lib/group";
 import { queryProvider, refsFor, sourceBadge, storeAvailability } from "@/lib/provider";
 import { daysBetween } from "@/lib/engine";
+import { costFor, priceText } from "@/lib/pricing";
 
 const SLOTS = [["M", "Morning", "bg-mo"], ["A", "Afternoon", "bg-af"], ["E", "Evening", "bg-ev"]];
 const STATUS_CLS = { "In progress": "bg-mo text-efg", Completed: "bg-ev text-ok", Skipped: "bg-bg2 text-tx2", Cancelled: "bg-bg2 text-tx2", Booked: "bg-violet-100 text-violet-700" };
@@ -187,7 +188,8 @@ export default function StudioPage() {
         {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
         {booked ? <Link href={`/trips/${itId}/receipt`} className="btn-sm flex items-center">View receipt</Link> : <Link href={`/trips/${itId}/checkout`} className="btn-p !h-10 !px-5 flex items-center">Book trip</Link>}
         {m?.k === "brk" && <div className="absolute bottom-full left-4 md:left-8 mb-2 w-[260px] bg-card border border-bd rounded-2xl shadow-xl p-3 z-[600] fx-modal-pop">
-          {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"], ["Other", T.other, "#9ca3af"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
+          {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
+          {T.contingency > 0 && <div className="flex justify-between py-1.5 border-t border-bd mt-1 text-tx2"><span>Set aside for extras (not planned)</span><span>{fmt(T.contingency)}</span></div>}
         </div>}
       </footer>
 
@@ -390,7 +392,7 @@ function AddActivityModal({ region, exclude, travelers, dayNo, fmt, onPick, onCl
       <div className="mt-2 max-h-[45vh] overflow-auto -mx-1 px-1">
         {L.map((a) => <button key={a.ActivityID} className="opt" onClick={() => onPick(a)}>
           <span className="flex items-center gap-2.5 min-w-0"><Icon t={a.ActivityType} size={18} /><span className="min-w-0"><span className="block truncate font-medium">{a.ActivityName}</span><span className="block lab text-tx2 truncate">{a.ActivityType} · {a.Duration ? fD(a.Duration) : "Flexible"}{a.OpeningTime ? ` · opens ${fT(a.OpeningTime)}` : ""} · {place(db, a.DestinationID)?.DestinationName}</span></span></span>
-          <span className="font-semibold whitespace-nowrap">{a.ActivityCost ? fmt(a.ActivityCost * travelers) : "Free"}</span>
+          <span className="font-semibold whitespace-nowrap text-right">{(() => { const c = costFor(a, "activity", travelers, db.system_rule); return !c.known ? "Price not listed" : c.cost ? fmt(c.cost) : "Free"; })()}<span className="block lab text-tx2 font-normal">{priceText(a, "activity", fmt, db.system_rule)}</span></span>
         </button>)}
         {!L.length && <div className="mt-2"><EmptyResults title={base.length ? "No activities match" : "Every activity here is already in this day"} hint={base.length ? "Try another type or price." : ""} onReset={base.length ? reset : null} /></div>}
       </div>
