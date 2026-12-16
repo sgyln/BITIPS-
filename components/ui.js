@@ -20,6 +20,8 @@ const ICN = {
   Nature: "M12 21v-8M12 13c-4 0-6-3-6-7 4 0 6 3 6 7zM12 15c3 0 5-2 5-5-3 0-5 2-5 5z",
   Coastal: "M3 15c2.5-2 4.5-2 7 0s4.5 2 7 0 2.5-1 4-1M3 19c2.5-2 4.5-2 7 0s4.5 2 7 0M16 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   Explore: "M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM20 20l-4.5-4.5",
+  Browse: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  Stay: "M3 12l9-7 9 7v8a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   Trips: "M6 7h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM9 7V5h6v2",
   Budget: "M6 6h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3zM16.5 12.5h.01",
   Profile: "M12 4.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5 20c1-4 4-5 7-5s6 1 7 5",
@@ -42,7 +44,10 @@ export function Modal({ children, onClose, dark, wide }) {
   }, [onClose]);
   return (
     <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>{children}</div>
+      <div className={`relative bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 shadow-xl ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>
+        <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full grid place-items-center text-tx2 hover:bg-bg2 hover:text-tx transition-colors text-lg leading-none">✕</button>
+        {children}
+      </div>
     </div>
   );
 }

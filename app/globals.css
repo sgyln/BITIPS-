@@ -9,12 +9,13 @@
 }
 @layer components {
   .lab { @apply text-[11px] leading-4 font-medium tracking-[.5px]; }
-  .btn { @apply h-10 px-6 rounded-full bg-card border border-bd font-semibold whitespace-nowrap; }
-  .btn-sm { @apply h-8 px-4 rounded-full bg-card border border-bd font-semibold whitespace-nowrap; }
-  .btn-p { @apply h-12 px-8 rounded-full bg-tx border border-tx text-white font-semibold whitespace-nowrap; }
-  .chip { @apply px-3.5 py-2 rounded-full border border-bd bg-card font-semibold; }
-  .chip-on { @apply bg-tx border-tx text-white; }
+  .btn { @apply h-10 px-6 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-colors hover:bg-bg2; }
+  .btn-sm { @apply h-8 px-4 rounded-full bg-card border border-bd font-semibold whitespace-nowrap transition-colors hover:bg-bg2; }
+  .btn-p { @apply h-12 px-8 rounded-full bg-tx border border-tx text-white font-semibold whitespace-nowrap transition-opacity hover:opacity-90; }
+  .chip { @apply px-3.5 py-2 rounded-full border border-bd bg-card font-semibold transition-colors hover:bg-bg2; }
+  .chip-on { @apply bg-tx border-tx text-white hover:bg-tx; }
   .box { @apply bg-card border border-bd rounded-[20px] p-5; }
+  .card-hover { @apply bg-card border border-bd rounded-[20px] transition-all duration-150 hover:border-tx/30 hover:shadow-md; }
   .input { @apply w-full h-12 rounded-xl border border-bd px-3.5 bg-white outline-none focus:border-tx; }
   .badge { @apply inline-block px-2.5 py-[3px] rounded-full text-[11px] leading-4 font-medium tracking-[.5px]; }
   .note { @apply bg-bg2 rounded-xl px-3.5 py-2.5 my-3 text-tx2; }
