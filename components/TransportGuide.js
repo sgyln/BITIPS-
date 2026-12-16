@@ -8,7 +8,7 @@ const LABEL = { Jeepney: "Jeepney", Tricycle: "Tricycle", Taxi: "Taxi / Grab" };
 const ids = (r) => String(r.RouteStops || "").split(",").filter(Boolean).map(Number);
 
 // Getting-around guide: for every move between stops, which jeepney route to ride, plus tricycle and taxi / Grab fares for the group.
-export default function TransportGuide({ itId, legs, stops, fmt }) {
+export default function TransportGuide({ itId, legs, stops, fmt, title = "Getting around today", showInterCity = true }) {
   const { db } = useApp(), it = db.itinerary.find((x) => x.ItineraryID === itId), R = db.system_rule, trav = it.NumberOfTravelers;
   const all = catalog(db, regionOf(db, it)).transports, seen = new Map();
   all.filter((t) => t.TransportLevel !== "Inter-City").forEach((t) => { if (!seen.has(t.TransportType)) seen.set(t.TransportType, t); });
@@ -21,7 +21,7 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
   const detail = (o) => costBreakdown(o.row, "transport", trav, fmt, R);
   return (
     <div className="max-w-[660px] bg-white rounded-2xl p-3 flex flex-col gap-3">
-      <div><div className="font-semibold">Getting around today</div><div className="lab text-tx2">Fares are estimates for {trav} traveler{trav > 1 ? "s" : ""}. Pick whatever suits you on the day.</div></div>
+      <div><div className="font-semibold">{title}</div><div className="lab text-tx2">Fares are estimates for {trav} traveler{trav > 1 ? "s" : ""}. Pick whatever suits you on the day.</div></div>
       {!legs.length && <div className="text-tx2">No transfers today. Your stops are in the same area.</div>}
       {legs.map((g) => {
         const a = stops[g.from], b = stops[g.to];
@@ -50,7 +50,7 @@ export default function TransportGuide({ itId, legs, stops, fmt }) {
           </div>
         );
       })}
-      {interCity.length > 0 && (
+      {showInterCity && interCity.length > 0 && (
         <div className="rounded-2xl border border-bd p-3">
           <div className="font-medium">Inter-city &amp; terminal connections</div>
           <div className="flex flex-col gap-1.5 mt-2">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import PoiModal from "@/components/PoiModal";
 import QueuedBar from "@/components/QueuedBar";
-import { Icon, Thumb, onActivate } from "@/components/ui";
+import { Icon, Img, Thumb, onActivate } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { activeActivities, destinationEstimate, mainDestinations, place } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
@@ -265,7 +265,7 @@ export default function ExplorePage() {
                   >
                     <div className="h-[175px] w-full overflow-hidden">
                       {d.ImageURL ? (
-                        <img src={d.ImageURL} alt={d.DestinationName} className="h-full w-full object-cover fx-img-zoom" />
+                        <Img src={d.ImageURL} alt={d.DestinationName} icon="Nature" className="h-full w-full object-cover fx-img-zoom" />
                       ) : (
                         <div className="h-full grid place-items-center fx-img-zoom" style={{ background: BG[i % 3] }}>
                           <Icon t={["Heritage", "Heritage", "Nature"][i % 3]} size={72} color="rgba(255,255,255,.85)" />

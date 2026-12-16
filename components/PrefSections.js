@@ -90,8 +90,11 @@ export const SECTIONS = {
   destination: { title: "Destination", heading: "Favorite destination", C: Destination, sum: (v) => v.dest || NONE },
 };
 // The trip planner asks these in this order. A single day can only change the ones in DAY_SECTIONS.
-export const TRIP_SECTIONS = ["interests", "pace", "stay", "food", "transport", "setting", "needs"];
-export const DAY_SECTIONS = ["interests", "pace", "food", "transport", "setting"];
+// How to get around is not asked while planning: it is chosen on the trip's Getting around screen,
+// once the stops are known (app/trips/[id]/getting-around). The profile still keeps a default.
+export const TRIP_SECTIONS = ["interests", "pace", "stay", "food", "setting", "needs"];
+export const DAY_SECTIONS = ["interests", "pace", "food", "setting"];
+export const PROFILE_SECTIONS = ["interests", "pace", "stay", "food", "transport", "setting", "needs"];
 
 export function PrefSection({ k, value, onChange, destinations }) {
   const S = SECTIONS[k];
@@ -99,7 +102,7 @@ export function PrefSection({ k, value, onChange, destinations }) {
 }
 
 /** All sections as a list. One opens at a time, so the screen never shows every question at once. */
-export function PrefAccordion({ value, onChange, keys = [...TRIP_SECTIONS, "destination"], destinations, open, setOpen }) {
+export function PrefAccordion({ value, onChange, keys = [...PROFILE_SECTIONS, "destination"], destinations, open, setOpen }) {
   return (
     <div className="flex flex-col gap-2 mt-3">
       {keys.map((k) => {

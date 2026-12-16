@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
-import { Ends, Icon, Modal } from "@/components/ui";
+import { Ends, Icon, Img, Modal, PhotoCredit } from "@/components/ui";
+import { creditFor, imageChain } from "@/lib/images";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { destinationOf, fD, fT, place } from "@/lib/engine";
@@ -46,12 +47,8 @@ export default function PoiModal({ a, onClose, onPlan }) {
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4 mt-4 items-start">
-        {a.ImageURL || pl?.ImageURL ? (
-          <img
-            src={a.ImageURL || pl.ImageURL}
-            alt={a.ActivityName}
-            className="w-full rounded-2xl h-[210px] object-cover"
-          />
+        {imageChain(db, a, pl).length ? (
+          <div><Img src={imageChain(db, a, pl)} alt={a.ActivityName} icon={a.ActivityType} className="w-full rounded-2xl h-[210px] object-cover" /><PhotoCredit credit={creditFor(db, a, pl)} /></div>
         ) : (
           <div className="bg-bg2 rounded-2xl h-[210px] grid place-items-center">
             <Icon t={a.ActivityType} size={64} />

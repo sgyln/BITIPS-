@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Ends, Icon, Modal } from "@/components/ui";
+import { Ends, Icon, Img, Modal, PhotoCredit } from "@/components/ui";
+import { creditFor, imageChain } from "@/lib/images";
 import { useApp } from "@/components/Providers";
 import { destinationOf, place } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
@@ -16,7 +17,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
   const main = destinationOf(db, pl);
   const isStay = kind === "stay";
   const title = isStay ? item.AccommodationName : item.MealName;
-  const img = item.ImageURL || pl?.ImageURL;
+  const img = imageChain(db, item, pl).length > 0;
 
   return (
     <Modal onClose={onClose} wide>
@@ -43,7 +44,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
 
       <div className="grid sm:grid-cols-2 gap-4 mt-4 items-start">
         {img ? (
-          <img src={img} alt={title} className="w-full rounded-2xl h-[210px] object-cover" />
+          <div><Img src={imageChain(db, item, pl)} alt={title} icon={isStay ? "Stay" : "Culinary"} className="w-full rounded-2xl h-[210px] object-cover" /><PhotoCredit credit={creditFor(db, item, pl)} /></div>
         ) : (
           <div className="bg-bg2 rounded-2xl h-[210px] grid place-items-center">
             <Icon t={isStay ? "Stay" : "Culinary"} size={64} />

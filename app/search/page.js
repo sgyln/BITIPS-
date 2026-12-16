@@ -6,7 +6,7 @@ import Shell from "@/components/Shell";
 import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
-import { Ends, Icon, Modal, Thumb, onActivate } from "@/components/ui";
+import { Ends, Icon, Img, Modal, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, FEATURES, FilterBar, PRICE_OPTS, RATING_OPTS, SearchBox, Select, TagFilter, matchDuration, priceLabel } from "@/components/Filters";
 import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
 import { ATTRIBUTES, hasAll, reviewStats } from "@/lib/attributes";
@@ -263,7 +263,7 @@ export default function BrowsePage() {
                     >
                       <div className="h-[140px] w-full overflow-hidden">
                         {d.ImageURL ? (
-                          <img src={d.ImageURL} alt={d.DestinationName} className="h-full w-full object-cover fx-img-zoom" />
+                          <Img src={d.ImageURL} alt={d.DestinationName} icon="Nature" className="h-full w-full object-cover fx-img-zoom" />
                         ) : (
                           <div className="h-full bg-bg2 grid place-items-center fx-img-zoom">
                             <Icon t="Map" size={44} />
