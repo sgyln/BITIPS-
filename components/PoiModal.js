@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import PlaceExtras from "@/components/PlaceExtras";
 import { Ends, Icon, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
@@ -58,13 +59,13 @@ export default function PoiModal({ a, onClose, onPlan }) {
         )}
         <div>
           <div className="text-df font-semibold text-base">
-            {a.ActivityCost ? `From ${fmt(a.ActivityCost)} / guest` : "Free entry"}
+            {a.ActivityCost == null || a.ActivityCost === "" ? "Price not confirmed" : Number(a.ActivityCost) ? `From ${fmt(a.ActivityCost)} / guest` : "Free entry"}
           </div>
           {a.Description && <p className="text-tx2 mt-2 leading-relaxed">{a.Description}</p>}
           <div className="mt-3 border-t border-bd">
             {[
               ["Location", pl?.DestinationName || "—"],
-              ["Hours", a.OpeningTime && a.ClosingTime ? `${fT(a.OpeningTime)} – ${fT(a.ClosingTime)}` : "Flexible"],
+              ["Hours", a.OpeningTime && a.ClosingTime ? `${fT(a.OpeningTime)} – ${fT(a.ClosingTime)}` : "Not confirmed"],
               ["Duration", a.Duration ? fD(a.Duration) : "Flexible"],
             ].map(([x, y]) => (
               <div key={x} className="row text-sm">
@@ -73,6 +74,7 @@ export default function PoiModal({ a, onClose, onPlan }) {
               </div>
             ))}
           </div>
+          <PlaceExtras kind="activity" item={a} id={a.ActivityID} />
           {a.LinkURL && (
             <div className="mt-3">
               <ExtLink url={a.LinkURL}>Visit official website / page</ExtLink>

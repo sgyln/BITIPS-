@@ -9,7 +9,7 @@ import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
-import { activeActivities, benchmark, fD, place } from "@/lib/engine";
+import { activeActivities, benchmark, fD, isLodging, place } from "@/lib/engine";
 
 const ACT_TYPES = ["All", "Heritage", "Culinary", "Nature", "Coastal"];
 const STAY_TYPES = ["All", "Budget Inn", "Hotel", "Resort"];
@@ -71,6 +71,7 @@ export default function BrowsePage() {
     const stays = db.accommodation
       .filter((s) => {
         if (s.AvailabilityStatus === "Archived" || s.AvailabilityStatus === "Unavailable") return false;
+        if (!isLodging(s)) return false;
         const pl = place(db, s.DestinationID);
         if (!pl || pl.Status === "Archived") return false;
         if (!matchRegion(s.DestinationID)) return false;

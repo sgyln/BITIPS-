@@ -8,13 +8,13 @@ import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
 import LodgingModal from "@/components/LodgingModal";
 import TransportGuide from "@/components/TransportGuide";
 import ExtLink from "@/components/ExtLink";
-import { Ends, Icon, Modal, Thumb } from "@/components/ui";
+import { Ends, Field, Icon, Modal, Thumb } from "@/components/ui";
 import { Chips, EmptyResults, PRICE_OPTS, SearchBox, Select, matchPrice } from "@/components/Filters";
 import { Tip } from "@/components/Guide";
 import { useApp } from "@/components/Providers";
 import { BD, DIETARY_OPTIONS, FEEDBACK_SCOPES } from "@/lib/consts";
 import { insert, now } from "@/lib/db";
-import { addActivity, activeActivities, catalog, recalc, regenerateDay, dateRange, fD, fDate, fT, place, removeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
+import { addActivity, activeActivities, catalog, recalc, regenerateDay, dateRange, fD, fDate, fT, place, removeItem, retimeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
 import { advanceItemStatus, canReviewItem, isDayResolved } from "@/lib/monitoring";
 import { processFeedback } from "@/lib/feedback";
 import { filterGroupMeals, summarizeGroupRequirements } from "@/lib/group";
@@ -121,7 +121,7 @@ export default function StudioPage() {
             </div>
             {mode === "Track" && D.stops.length > 0 && <span className="lab text-tx2">{doneCount} of {D.stops.length} done today</span>}
           </div>
-          {mode === "Plan" && !booked && <Tip id="trip-plan">This is your draft. Use <b>Swap</b> to replace a stop or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
+          {mode === "Plan" && !booked && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
           {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
           <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">{v.days.map((x, i) => <button key={x.date} className={`chip shrink-0 !py-1.5 text-left ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}><span className="block leading-tight">Day {i + 1}</span><span className={`block lab font-normal ${i === day ? "text-white/75" : "text-tx2"}`}>{fDate(x.date, { weekday: "short", month: "short", day: "numeric" })}</span></button>)}</div>
           {mode === "Track" && D.stops.length > 0 && doneCount + skippedCount > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
@@ -137,7 +137,9 @@ export default function StudioPage() {
                       <div className={`bg-white rounded-2xl p-3 flex items-center gap-3 ${finished ? "opacity-60" : ""}`}>
                         <div className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-bg2">{st === "Completed" ? <span className="text-ok font-semibold">✓</span> : <Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} size={20} />}</div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>
+                          {mode === "Plan" && !booked
+                            ? <button type="button" className="lab text-br self-start hover:underline" aria-label={`Change time for ${s.name}, now ${fT(s.item.StartTime)}`} onClick={() => setM({ k: "time", item: s.item, name: s.name, row: s.row })}>{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))} ✎</button>
+                            : <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>}
                           <span className="font-semibold truncate"><ExtLink url={s.row.LinkURL}>{s.name}</ExtLink></span>
                           <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{s.item.EstimatedCost ? fmt(s.item.EstimatedCost) : "Free"}{(st === "Limited" || st === "Unavailable") ? <span className="badge bg-ebg text-df">{st}</span> : mode === "Track" && st !== "Planned" && <span className={`badge ${STATUS_CLS[st] || "bg-bg2 text-tx2"}`}>{st}</span>}</span>
                         </div>
@@ -189,6 +191,7 @@ export default function StudioPage() {
         </div>}
       </footer>
 
+      {m?.k === "time" && <TimeModal item={m.item} name={m.name} row={m.row} onClose={close} onSave={(start, dur) => { const e = commit((d) => retimeItem(d, itId, m.item.ItineraryItemID, start, dur)); if (e) return e; close(); toast(`Moved ${m.name} to ${fT(start)}`); return null; }} />}
       {m?.k === "swap" && <SwapModal itId={itId} item={m.item} onPick={doSwap} onClose={close} fmt={fmt} />}
       {m?.k === "add" && <AddActivityModal region={v.dest.Region} exclude={D.stops.map((x) => x.row.ActivityID).filter(Boolean)} travelers={it.NumberOfTravelers} dayNo={day + 1} fmt={fmt} onPick={doAdd} onClose={close} />}
       {m?.k === "rem" && <Modal onClose={close}><h2 className="text-[22px] font-semibold">Remove this activity?</h2><p className="text-tx2">{m.name} will be removed from Day {day + 1}.</p><Ends><button className="btn" onClick={close}>Keep</button><button className="btn-p" onClick={() => doRem(m.item)}>Remove</button></Ends></Modal>}
@@ -200,6 +203,30 @@ export default function StudioPage() {
       {m?.k === "skip" && <SkipModal item={m.item} name={m.name} onClose={close} onConfirm={(reason) => { doStatus(m.item.ItineraryItemID, "Skipped", reason); close(); }} />}
       {m?.k === "grp" && <GroupModal itId={itId} region={v.dest.Region} onClose={close} />}
     </Shell>
+  );
+}
+
+function TimeModal({ item, name, row, onSave, onClose }) {
+  const [start, setStart] = useState(item.StartTime?.slice(0, 5) || "09:00");
+  const [dur, setDur] = useState(Math.max(15, toMin(item.EndTime) - toMin(item.StartTime)) || 60);
+  const [err, setErr] = useState("");
+  const hours = row?.OpeningTime && row?.ClosingTime ? `Open ${fT(row.OpeningTime)} – ${fT(row.ClosingTime)}` : row && "OpeningTime" in row ? "Opening hours not confirmed, so check before you go." : null;
+  const save = (e) => { e.preventDefault(); setErr(onSave(start, dur) || ""); };
+  return (
+    <Modal onClose={onClose}>
+      <form onSubmit={save} noValidate>
+        <h2 className="text-[22px] font-semibold">Change time</h2>
+        <p className="text-tx2">{name}{hours ? ` · ${hours}` : ""}</p>
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          <Field label="Start time" error={err}><input type="time" className="input" step={300} value={start} onChange={(e) => { setStart(e.target.value); setErr(""); }} /></Field>
+          <Field label="How long"><select className="input" value={dur} onChange={(e) => { setDur(+e.target.value); setErr(""); }}>
+            {[...new Set([15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, dur])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{fD(x)}</option>)}
+          </select></Field>
+        </div>
+        <p className="lab text-tx2 mt-2">Ends at {fT(toMin(start || "00:00") + dur)}. Other stops stay where they are; we&apos;ll stop you if this clashes with one.</p>
+        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p">Save time</button></Ends>
+      </form>
+    </Modal>
   );
 }
 

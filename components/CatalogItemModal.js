@@ -5,6 +5,7 @@ import { useApp } from "@/components/Providers";
 import { mainDestinations, place } from "@/lib/engine";
 import ExtLink from "@/components/ExtLink";
 import useStartPlan from "@/components/useStartPlan";
+import PlaceExtras from "@/components/PlaceExtras";
 
 export default function CatalogItemModal({ kind, item, onClose }) {
   const { db, fmt } = useApp();
@@ -50,9 +51,11 @@ export default function CatalogItemModal({ kind, item, onClose }) {
         )}
         <div>
           <div className="text-df font-semibold text-base">
-            {isStay
+            {(isStay ? item.PricePerNight : item.Price) == null || (isStay ? item.PricePerNight : item.Price) === ""
+              ? "Price not confirmed"
+              : isStay
               ? `${fmt(item.PricePerNight)} / night`
-              : item.Price
+              : Number(item.Price)
               ? `From ${fmt(item.Price)} / guest`
               : "Free"}
           </div>
@@ -62,7 +65,6 @@ export default function CatalogItemModal({ kind, item, onClose }) {
               ? [
                   ["Destination", pl?.DestinationName || "—"],
                   ["Address", item.Address || pl?.City || "—"],
-                  ["Rating", item.Rating != null ? `★ ${Number(item.Rating).toFixed(1)}` : "Not rated yet"],
                 ]
               : [
                   ["Destination", pl?.DestinationName || "—"],
@@ -75,6 +77,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
               </div>
             ))}
           </div>
+          <PlaceExtras kind={isStay ? "lodging" : "meal"} item={item} id={isStay ? item.AccommodationID : item.MealID} />
           {item.LinkURL && (
             <div className="mt-3">
               <ExtLink url={item.LinkURL}>Visit website / page</ExtLink>

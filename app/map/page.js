@@ -40,15 +40,17 @@ export default function MapPage() {
     cover !== "All" && { key: "c", label: cover === "Full" ? "Full guide" : "Map only", clear: () => setCover("All") },
     access !== "All" && { key: "a", label: `${access} access`, clear: () => setAccess("All") },
   ].filter(Boolean);
-  const stops = list.map((d) => ({ id: d.DestinationID, lat: d.Latitude, lng: d.Longitude, name: d.DestinationName }));
-  const chosen = sel && all.find((d) => d.DestinationID === sel);
+  const hasXY = (d) => Number.isFinite(Number(d.Latitude)) && Number.isFinite(Number(d.Longitude)) && d.Latitude !== null && d.Longitude !== null;
   const preview = focusedId && list.find((d) => d.DestinationID === focusedId);
+  // Picking a place scopes the map to that place and its own area, so unrelated pins don't crowd the view.
+  const scoped = preview ? list.filter((d) => d.DestinationID === preview.DestinationID || (preview.Region && d.Region === preview.Region)) : list;
+  const noXY = list.filter((d) => !hasXY(d)).length;
+  const stops = scoped.filter(hasXY).map((d) => ({ id: d.DestinationID, lat: Number(d.Latitude), lng: Number(d.Longitude), name: d.DestinationName }));
+  const chosen = sel && all.find((d) => d.DestinationID === sel);
 
   const selectCard = (d) => {
     setFocusedId(d.DestinationID);
-    if (d.Latitude != null && d.Longitude != null) {
-      setFocus([d.Latitude, d.Longitude]);
-    }
+    if (hasXY(d)) setFocus([Number(d.Latitude), Number(d.Longitude)]);
   };
 
   return (
@@ -83,11 +85,17 @@ export default function MapPage() {
               numbered={false}
               focus={focus}
               onSelect={(x) => {
-                setFocusedId(x.id);
-                setSel(x.id);
+                const d = list.find((y) => y.DestinationID === x.id);
+                if (d) selectCard(d);
               }}
               className="w-full h-full"
             />
+            {preview && (
+              <div className="absolute top-16 left-3 z-[500] flex items-center gap-2 bg-white border border-bd rounded-full pl-3 pr-1 py-1 shadow text-[13px]">
+                <span>Showing {preview.Region || preview.DestinationName} area · {stops.length} {stops.length === 1 ? "place" : "places"}</span>
+                <button type="button" className="btn-sm !h-7" onClick={() => { setFocusedId(null); setFocus(null); }}>Show all</button>
+              </div>
+            )}
             {preview && !chosen && (
               <div className="fx-glass fx-frame-enter absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[340px] z-[500] border border-bd rounded-2xl p-3.5 shadow-lg flex items-center gap-3">
                 <Thumb src={preview.ImageURL} alt={preview.DestinationName} size={52} />
@@ -159,6 +167,7 @@ export default function MapPage() {
                 </div>
               );
             })}
+            {noXY > 0 && <div className="lab text-tx2">{noXY} {noXY === 1 ? "place has" : "places have"} no map location yet, so {noXY === 1 ? "it is" : "they are"} listed here but not pinned.</div>}
             {!list.length && <div className="note">No destinations match. <button className="text-br font-medium hover:underline" onClick={reset}>Clear filters</button></div>}
           </div>
         </div>

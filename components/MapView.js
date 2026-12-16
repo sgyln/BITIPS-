@@ -41,17 +41,18 @@ export default function MapView({ stops = [], legs = [], center, search = true, 
     const L = LRef.current; if (!L || !map.current) return;
     const { stops, legs, numbered } = props.current;
     layer.current.clearLayers();
-    const has = (s) => s && s.lat != null && s.lng != null;
+    const has = (s) => s && s.lat != null && s.lng != null && Number.isFinite(+s.lat) && Number.isFinite(+s.lng);
     const pts = stops.filter(has).map((s) => [s.lat, s.lng]);
     legs.forEach((g) => {
       const a = stops[g.from], b = stops[g.to]; if (!has(a) || !has(b)) return;
       L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: g.boat ? "#e8592a" : "#3d6473", weight: 4, dashArray: g.boat ? "8 8" : null })
-        .bindTooltip(g.boat ? "Route unavailable · ocean boundary" : `${g.km.toFixed(1)} km · ${g.mins} min`, { permanent: true, direction: "center", className: "" }).addTo(layer.current);
+        .bindTooltip(g.boat || !Number.isFinite(+g.km) || !Number.isFinite(+g.mins) ? "Route unavailable (boat access)" : `${(+g.km).toFixed(1)} km · ${g.mins} min`, { permanent: true, direction: "center", className: "" }).addTo(layer.current);
     });
     stops.forEach((s, i) => {
       if (!has(s)) return;
-      const m = L.marker([s.lat, s.lng], { title: s.name, icon: L.divIcon({ className: "", html: `<div class="pin">${numbered ? i + 1 : "●"}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(layer.current);
-      if (props.current.onSelect) m.on("click", () => props.current.onSelect(s)); else m.bindPopup(`<b>${esc(s.name)}</b>`);
+      const m = L.marker([s.lat, s.lng], { title: s.name, alt: s.name, keyboard: true, icon: L.divIcon({ className: "", html: `<div class="pin">${numbered ? i + 1 : "●"}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(layer.current);
+      m.bindTooltip(esc(s.name), { direction: "top", offset: [0, -14] }); // name shows on hover only
+      if (props.current.onSelect) m.on("click", () => props.current.onSelect(s)); else m.bindPopup(`<b>${esc(s.name)}</b>`, { autoPan: true, autoPanPadding: [24, 24] });
     });
     if (props.current.onPick) return;
     if (pts.length > 1) map.current.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
@@ -69,7 +70,7 @@ export default function MapView({ stops = [], legs = [], center, search = true, 
     e?.preventDefault(); if (!q.trim()) return; setMsg("Searching…");
     try {
       const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`)).json();
-      if (!r[0]) return setMsg("No match found.");
+      if (!r[0]) return setMsg("No places found. Try another name.");
       map.current.flyTo([+r[0].lat, +r[0].lon], 13); setMsg(r[0].display_name.slice(0, 60));
     } catch { setMsg("Search unavailable (offline?)."); }
   }

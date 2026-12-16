@@ -7,7 +7,7 @@ import { useApp } from "@/components/Providers";
 import { daysBetween, fDate, mainDestinations, place } from "@/lib/engine";
 import { PLAN_MODES, isoIn } from "@/components/useStartPlan";
 import { normalizedPerPersonPerDay } from "@/lib/budget";
-import { CURS, DIETARY_OPTIONS } from "@/lib/consts";
+import { CURS, DIETARY_OPTIONS, MAX_BUDGET, MAX_TRAVELERS } from "@/lib/consts";
 
 // One question per screen. Each step validates only its own fields, so people never face a wall of inputs.
 const STEPS = [
@@ -45,8 +45,8 @@ export default function PlanPage() {
       if (!f.start) x.start = "Pick a start date";
       if (!f.end || f.end < f.start) x.end = "End date must be on or after the start"; else if (daysBetween(f.start, f.end).length > maxDays) x.end = `Trips can be up to ${maxDays} days`;
     }
-    if (k === "who" && !(f.trav >= 1 && f.trav <= 10)) x.trav = "1 to 10 travelers";
-    if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > 10000000) x.budget = "Enter at most 10,000,000 PHP"; }
+    if (k === "who" && !(Number.isInteger(f.trav) && f.trav >= 1 && f.trav <= MAX_TRAVELERS)) x.trav = `1 to ${MAX_TRAVELERS} travelers per trip`;
+    if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > MAX_BUDGET) x.budget = "Enter at most 10,000,000 PHP"; }
     if (k === "review" && !f.title.trim()) x.title = "Give your trip a name";
     setErr(x); return !Object.keys(x).length;
   };
@@ -109,7 +109,7 @@ export default function PlanPage() {
                 <div className="flex items-center gap-3">
                   <button type="button" className="btn-sm !px-0 w-10" aria-label="Fewer travelers" onClick={() => setF({ ...f, trav: Math.max(1, (f.trav || 1) - 1) })}>−</button>
                   <span className="text-xl font-semibold w-8 text-center">{f.trav}</span>
-                  <button type="button" className="btn-sm !px-0 w-10" aria-label="More travelers" onClick={() => setF({ ...f, trav: Math.min(10, (f.trav || 1) + 1) })}>+</button>
+                  <button type="button" className="btn-sm !px-0 w-10" aria-label="More travelers" onClick={() => setF({ ...f, trav: Math.min(MAX_TRAVELERS, (f.trav || 1) + 1) })}>+</button>
                 </div>
               </Field>
               {f.trav > 1 && <>

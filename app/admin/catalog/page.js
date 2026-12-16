@@ -7,7 +7,7 @@ import { useApp } from "@/components/Providers";
 import { audit, insert } from "@/lib/db";
 import MapView from "@/components/MapView";
 import { IMAGE_BUCKET, supabase } from "@/lib/supabase";
-import { isMain, place } from "@/lib/engine";
+import { dedupe, hasPrice, isLodging, isMain, place } from "@/lib/engine";
 
 const T = ["Heritage", "Culinary", "Nature", "Coastal"], DS = ["Admin-Maintained", "Estimated"], AV = ["Available", "Limited", "Unavailable", "Archived"];
 // Process 2.0: generic CRUD for the five catalog tables; "Archive" is a soft delete (status label).
@@ -83,10 +83,20 @@ export default function CatalogPage() {
   const num = (x) => (x === "" || x == null || isNaN(+x) ? null : +x);
   const picked = form && num(form.v.Latitude) != null && num(form.v.Longitude) != null && Math.abs(form.v.Latitude) <= 90 ? [+form.v.Latitude, +form.v.Longitude] : null;
   const show = (r, c) => (c === "ActivityCost" || c === "PricePerNight" || c === "Price" || c === "Fare" ? "₱" + r[c] : r[c]);
+  // Data checks: records the planner skips until an admin fixes them.
+  const issues = [];
+  const live = (r) => r.AvailabilityStatus !== "Archived";
+  db.accommodation.filter(live).forEach((r) => { if (!isLodging(r)) issues.push([r.AccommodationName, "looks like an activity but is filed under Stays"]); if (!hasPrice(r, "lodging")) issues.push([r.AccommodationName, "has no price"]); });
+  db.activity.filter(live).forEach((r) => { if (!hasPrice(r, "activity")) issues.push([r.ActivityName, "has no price"]); if (!r.OpeningTime || !r.ClosingTime) issues.push([r.ActivityName, "has no opening hours"]); });
+  db.meal_option.filter(live).forEach((r) => { if (!hasPrice(r, "meal")) issues.push([r.MealName, "has no price"]); });
+  [["activity", "ActivityName"], ["accommodation", "AccommodationName"], ["meal_option", "MealName"]].forEach(([t, n]) => { const keep = new Set(dedupe(db[t].filter(live), n)); db[t].filter(live).forEach((r) => { if (!keep.has(r)) issues.push([r[n], "looks like a duplicate"]); }); });
+  db.destination.filter((d) => d.Status !== "Archived" && (d.Latitude == null || d.Longitude == null)).forEach((d) => issues.push([d.DestinationName, "has no map location"]));
+
   return (
     <AdminShell active="Catalog">
       <div className="max-w-[1200px] flex flex-col gap-4">
         <div className="flex justify-between items-center flex-wrap gap-3"><div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Travel master data</h1><div className="text-tx2">Add, edit or archive catalog records. Changes feed the itinerary generator immediately.</div></div><button className="btn-p" onClick={() => open(null)}>+ Add record</button></div>
+        {issues.length > 0 && <details className="note note-w"><summary className="cursor-pointer font-semibold">{issues.length} {issues.length === 1 ? "record needs" : "records need"} a data check. Travelers won&apos;t see {issues.length === 1 ? "it" : "them"} in plans until fixed.</summary><ul className="mt-2 list-disc pl-5 text-sm">{issues.slice(0, 30).map(([n, why], i) => <li key={i}><b>{n}</b> {why}</li>)}</ul></details>}
         <div className="flex gap-2 flex-wrap">{Object.entries(ENT).map(([k, e]) => <button key={k} className={`chip ${tab === k ? "chip-on" : ""}`} onClick={() => { setTab(k); resetF(); }}>{e.label} <span className="opacity-70 font-normal">{db[k].length}</span></button>)}</div>
         <div className="box !p-4 flex flex-col gap-3">
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
