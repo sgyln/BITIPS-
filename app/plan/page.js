@@ -46,7 +46,7 @@ export default function PlanPage() {
       if (!f.end || f.end < f.start) x.end = "End date must be on or after the start"; else if (daysBetween(f.start, f.end).length > maxDays) x.end = `Trips can be up to ${maxDays} days`;
     }
     if (k === "who" && !(f.trav >= 1 && f.trav <= 10)) x.trav = "1 to 10 travelers";
-    if (k === "budget" && !(f.budget >= 1000)) x.budget = "Enter at least 1,000 PHP";
+    if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > 10000000) x.budget = "Enter at most 10,000,000 PHP"; }
     if (k === "review" && !f.title.trim()) x.title = "Give your trip a name";
     setErr(x); return !Object.keys(x).length;
   };
@@ -63,7 +63,7 @@ export default function PlanPage() {
   };
 
   return (
-    <Shell active="Trips">
+    <Shell active="Trips" title="Plan a trip">
       <main className="flex-1 overflow-auto p-4 md:p-8">
         <div className="max-w-[560px] mx-auto">
           <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Plan a trip</h1>
@@ -94,7 +94,7 @@ export default function PlanPage() {
 
             {key === "where" && <>
               <h2 className="text-xl font-semibold">Where and when?</h2>
-              <Field label="Destination"><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map((d) => <option key={d.DestinationID} value={d.DestinationID}>{d.DestinationName}{d.Status === "Limited" ? " (map only)" : ""}</option>)}</select></Field>
+              <Field label="Destination"><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map((d) => <option key={d.DestinationID} value={d.DestinationID} disabled={d.Status === "Limited"}>{d.DestinationName}{d.Status === "Limited" ? " (map browsing only)" : ""}</option>)}</select></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Start date" error={err.start}><input type="date" min={isoIn(0)} className={`input ${bad("start")}`} value={f.start} onChange={on("start")} /></Field>
                 <Field label="End date" error={err.end}><input type="date" min={f.start} className={`input ${bad("end")}`} value={f.end} onChange={on("end")} /></Field>
@@ -121,10 +121,10 @@ export default function PlanPage() {
                   <div className="mt-3 flex flex-col gap-2">
                     {travelers.map((t, idx) => (
                       <div key={idx} className="rounded-2xl border border-bd p-3 flex flex-col gap-2">
-                        <div className="flex gap-2"><input className="input !h-10" value={t.name} onChange={(e) => updTrav(idx, "name", e.target.value)} placeholder="Name" />{travelers.length > 1 && <button type="button" className="text-tx2 px-2" aria-label="Remove traveler" onClick={() => delTrav(idx)}>✕</button>}</div>
+                        <div className="flex gap-2"><input className="input !h-10" aria-label={`Traveler ${idx + 1} name`} value={t.name} onChange={(e) => updTrav(idx, "name", e.target.value)} placeholder="Name" />{travelers.length > 1 && <button type="button" className="text-tx2 px-2" aria-label={`Remove traveler ${idx + 1}`} onClick={() => delTrav(idx)}>✕</button>}</div>
                         <div className="grid grid-cols-2 gap-2">
-                          <select className="input !h-10" aria-label="Diet" value={t.dietary} onChange={(e) => updTrav(idx, "dietary", e.target.value)}>{DIETARY_OPTIONS.map((d) => <option key={d} value={d}>{d === "None" ? "No diet needs" : d}</option>)}</select>
-                          <input className="input !h-10" value={t.accessibility} onChange={(e) => updTrav(idx, "accessibility", e.target.value)} placeholder="Accessibility (optional)" />
+                          <select className="input !h-10" aria-label={`Traveler ${idx + 1} diet`} value={t.dietary} onChange={(e) => updTrav(idx, "dietary", e.target.value)}>{DIETARY_OPTIONS.map((d) => <option key={d} value={d}>{d === "None" ? "No diet needs" : d}</option>)}</select>
+                          <input className="input !h-10" aria-label={`Traveler ${idx + 1} accessibility needs`} value={t.accessibility} onChange={(e) => updTrav(idx, "accessibility", e.target.value)} placeholder="Accessibility (optional)" />
                         </div>
                       </div>
                     ))}

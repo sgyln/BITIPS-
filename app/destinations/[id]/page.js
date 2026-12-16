@@ -8,7 +8,7 @@ import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
 import ExtLink from "@/components/ExtLink";
-import { Icon, Thumb } from "@/components/ui";
+import { Icon, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, EmptyResults, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
@@ -154,12 +154,12 @@ export default function DestinationDetailPage() {
                     Official page ↗
                   </a>
                 )}
-                <button
+                {main.Status !== "Limited" && <button
                   onClick={() => start(main.DestinationID)}
                   className="h-11 px-6 rounded-full bg-hi text-tx font-semibold text-sm hover:opacity-90 transition-opacity whitespace-nowrap"
                 >
                   Plan a trip here →
-                </button>
+                </button>}
               </div>
             </div>
           </div>
@@ -229,7 +229,7 @@ export default function DestinationDetailPage() {
                           onClick={() => setSelPoi(a)}
                           role="button"
                           tabIndex={0}
-                          onKeyDown={(e) => e.key === "Enter" && setSelPoi(a)}
+                          onKeyDown={onActivate(() => setSelPoi(a))}
                           className="flex items-center gap-3 p-2.5 rounded-2xl border border-bd hover:bg-bg2/60 transition-colors cursor-pointer"
                         >
                           <Thumb src={a.ImageURL || place(db, a.DestinationID)?.ImageURL} icon={a.ActivityType} size={48} />
@@ -284,7 +284,7 @@ export default function DestinationDetailPage() {
                       onClick={() => setSelPoi(a)}
                       role="button"
                       tabIndex={0}
-                      onKeyDown={(e) => e.key === "Enter" && setSelPoi(a)}
+                      onKeyDown={onActivate(() => setSelPoi(a))}
                       className="card-hover overflow-hidden flex flex-col cursor-pointer text-left"
                     >
                       <div className="h-[150px] w-full overflow-hidden">

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon, Logo } from "@/components/ui";
 import { HelpModal } from "@/components/Guide";
 
@@ -11,17 +11,20 @@ const GROUPS = [
   ["Account", [["Profile", "/profile"]]],
 ];
 
-export default function Shell({ active, children, banner }) {
+export default function Shell({ active, title, children, banner }) {
   const [help, setHelp] = useState(false);
+  // Each screen gets its own browser tab title, e.g. "Trips | BITIPS".
+  useEffect(() => { document.title = `${title || active || "Home"} | BITIPS`; }, [title, active]);
   return (
-    <div className="flex flex-col-reverse md:flex-row h-dvh">
-      <nav className="w-full md:w-20 shrink-0 bg-bg2 border-t md:border-t-0 md:border-r border-bd flex md:flex-col items-center justify-around md:justify-start gap-1 md:gap-3 py-2 md:py-6 px-1">
+    <div className="flex flex-col-reverse md:flex-row h-screen h-dvh">
+      <a href="#main" className="skip-link">Skip to content</a>
+      <nav className="w-full md:w-20 shrink-0 bg-bg2 border-t md:border-t-0 md:border-r border-bd flex md:flex-col items-center justify-around md:justify-start gap-1 md:gap-3 py-2 md:py-6 px-1 md:overflow-y-auto" aria-label="Main">
         <Link href="/" className="hidden md:block mb-2 hover:opacity-90 transition-opacity" title="BITIPS Home">
           <Logo />
         </Link>
         {GROUPS.map(([g, items], gi) => (
           <div key={g} className={`contents md:flex md:flex-col md:items-center md:gap-3 ${g === "Account" ? "md:mt-auto" : ""} ${gi > 0 && g !== "Account" ? "md:pt-3 md:border-t md:border-bd" : ""}`}>
-            <span className="hidden md:block text-[9px] uppercase tracking-[1px] text-tx2/80 font-semibold">{g}</span>
+            <span className="hidden md:block text-[10px] uppercase tracking-[1px] text-tx2 font-semibold">{g}</span>
             {items.map(([l, href]) => (
           <Link
             key={l}
@@ -43,7 +46,7 @@ export default function Shell({ active, children, banner }) {
         </button>
       </nav>
       {help && <HelpModal onClose={() => setHelp(false)} />}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col">{banner}{children}</div>
+      <div id="main" tabIndex={-1} className="flex-1 min-w-0 min-h-0 flex flex-col outline-none">{banner}{children}</div>
     </div>
   );
 }

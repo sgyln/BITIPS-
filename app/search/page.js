@@ -6,7 +6,7 @@ import Shell from "@/components/Shell";
 import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
-import { Icon, Thumb } from "@/components/ui";
+import { Icon, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, FilterBar, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { activeActivities, benchmark, fD, place } from "@/lib/engine";
@@ -269,7 +269,7 @@ export default function BrowsePage() {
                       onClick={() => setSelPoi(a)}
                       role="button"
                       tabIndex={0}
-                      onKeyDown={(e) => e.key === "Enter" && setSelPoi(a)}
+                      onKeyDown={onActivate(() => setSelPoi(a))}
                       className="card-hover p-4 flex items-center gap-3.5 cursor-pointer text-left"
                     >
                       <Thumb src={a.ImageURL || pl?.ImageURL} icon={a.ActivityType} size={58} />

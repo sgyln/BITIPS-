@@ -75,7 +75,7 @@ export default function DestinationModal({ d, onClose }) {
           <Link href={`/destinations/${d.DestinationID}`} onClick={onClose} className="btn flex items-center">
             Full destination guide →
           </Link>
-          {main && (
+          {main && main.Status !== "Limited" && (
             <button className="btn-p" onClick={() => start(main.DestinationID)}>
               Plan a trip here
             </button>

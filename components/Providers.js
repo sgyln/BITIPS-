@@ -28,7 +28,7 @@ export default function Providers({ children }) {
 
   const toast = useCallback((msg, label, fn) => {
     clearTimeout(timer.current); setToastS({ msg, label, fn });
-    timer.current = setTimeout(() => setToastS(null), label ? 5000 : 3500);
+    timer.current = setTimeout(() => setToastS(null), label ? 10000 : 6000); // long enough to read, and to reach the action
   }, []);
 
   useEffect(() => {
@@ -180,12 +180,15 @@ export default function Providers({ children }) {
   return (
     <Ctx.Provider value={api}>
       {body}
-      {toastS && (
-        <div className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[1100] bg-tx text-white px-[18px] py-2.5 rounded-full w-max max-w-[92vw]">
-          {toastS.msg}
-          {toastS.label && <button className="ml-2.5 font-semibold text-mo" onClick={() => { toastS.fn?.(); setToastS(null); }}>{toastS.label}</button>}
-        </div>
-      )}
+      <div role="status" aria-live="polite" aria-atomic="true" className="fixed left-1/2 -translate-x-1/2 bottom-24 z-[1100] w-max max-w-[92vw]">
+        {toastS && (
+          <div className="bg-tx text-white pl-[18px] pr-2 py-2 rounded-full flex items-center gap-1">
+            <span className="py-0.5">{toastS.msg}</span>
+            {toastS.label && <button className="ml-1.5 px-2 py-0.5 font-semibold text-mo" onClick={() => { toastS.fn?.(); setToastS(null); }}>{toastS.label}</button>}
+            <button aria-label="Dismiss message" className="px-2 text-white/70 hover:text-white" onClick={() => setToastS(null)}>✕</button>
+          </div>
+        )}
+      </div>
     </Ctx.Provider>
   );
 }

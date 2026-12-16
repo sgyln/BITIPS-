@@ -6,6 +6,10 @@
   html, body { height: 100%; }
   body { @apply bg-bg text-tx text-sm leading-5; }
   button { @apply cursor-pointer disabled:cursor-default disabled:opacity-50; }
+  /* Visible keyboard focus everywhere (2px, high contrast) */
+  :focus-visible { outline: 2px solid #3d6473; outline-offset: 2px; }
+  .skip-link { position: absolute; left: 8px; top: -60px; z-index: 2000; background: #191614; color: #fff; padding: 8px 14px; border-radius: 9999px; }
+  .skip-link:focus { top: 8px; }
 }
 
 @layer components {
@@ -101,7 +105,7 @@
     pointer-events: none;
   }
 
-  .input { @apply w-full h-12 rounded-xl border border-bd px-3.5 bg-white outline-none transition-colors focus:border-tx; }
+  .input { @apply w-full h-12 rounded-xl border border-fd px-3.5 bg-white outline-none transition-colors focus:border-tx focus-visible:ring-2 focus-visible:ring-br focus-visible:ring-offset-1; }
   .badge { @apply inline-block px-2.5 py-[3px] rounded-full text-[11px] leading-4 font-medium tracking-[.5px]; }
   .note { @apply bg-bg2 rounded-xl px-3.5 py-2.5 my-3 text-tx2; }
   .note-w { @apply bg-ebg text-efg; }
@@ -143,4 +147,4 @@
 
 .leaflet-container { font-family: inherit; }
 .pin-pick { background: #3d6473; }
-.pin { background: #e8592a; color: #fff; border: 3px solid #fff; border-radius: 9999px; width: 30px; height: 30px; display: grid; place-items: center; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.pin { background: #c2410c; color: #fff; border: 3px solid #fff; border-radius: 9999px; width: 30px; height: 30px; display: grid; place-items: center; font-weight: 600; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.3); }

@@ -40,7 +40,7 @@ export default function BuildingPage() {
       <main className="flex-1 grid place-items-center p-4 md:p-8">
         {stop?.type === "infeasible" ? (
           <div className="box max-w-[520px]"><h2 className="text-[22px] font-semibold">No feasible plan</h2>
-            <p className="text-tx2 mt-2">Even the cheapest catalog options need about <b>PHP {Math.round(stop.min).toLocaleString()}</b> for this trip. Your budget is PHP {draft.budget.toLocaleString()}.</p>
+            <p className="text-tx2 mt-2">Even the cheapest catalog options need about <b>PHP {Math.round(stop.min).toLocaleString("en-US")}</b> for this trip. Your budget is PHP {draft.budget.toLocaleString("en-US")}.</p>
             <Ends><button className="btn" onClick={shorten}>Shorten Trip Duration</button><button className="btn-p" onClick={raise}>Increase Budget Limit</button></Ends></div>
         ) : stop?.type === "limited" ? (
           <div className="box max-w-[520px]"><h2 className="text-[22px] font-semibold">Map browsing only</h2>

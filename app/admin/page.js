@@ -26,10 +26,10 @@ export default function AdminDashboard() {
     };
   }, [db, from, to]);
   const peso = (n) => "₱" + Math.round(n).toLocaleString("en-US");
-  const generate = () => { setGen(new Date().toLocaleString()); commit((d) => audit(d, user.UserID, "REPORT_GENERATED", `Analytics ${from || "start"} to ${to || "now"}`)); toast("Analytics report generated"); };
+  const generate = () => { setGen(new Date().toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })); commit((d) => audit(d, user.UserID, "REPORT_GENERATED", `Analytics ${from || "start"} to ${to || "now"}`)); toast("Analytics report generated"); };
   const csv = () => {
     const rows = [["Section", "Item", "Value"], ...R.popularity.map(([a, b]) => ["Destination popularity", a, b]), ...R.acts.map(([a, b]) => ["Preferred activity type", a, b]), ...R.accs.map(([a, b]) => ["Accommodation preference", a, b]), ...R.meals.map(([a, b]) => ["Meal preference", a, b]), ...R.spend.map(([m, n, b, p]) => ["Spending " + m, `${n} trips: avg budget / avg planned`, `${b} / ${p}`])];
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n")], { type: "text/csv" })); a.download = "bitips-analytics.csv"; a.click();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([["\ufeff" + rows.map((r) => r.map((c) => { let v = String(c ?? ""); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; }).join(",")).join("\r\n")].join("")], { type: "text/csv" })); a.download = "bitips-analytics.csv"; a.click();
     commit((d) => audit(d, user.UserID, "REPORT_EXPORTED", "Analytics CSV")); toast("CSV download started");
   };
   return (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import PoiModal from "@/components/PoiModal";
 import QueuedBar from "@/components/QueuedBar";
-import { Icon, Thumb } from "@/components/ui";
+import { Icon, Thumb, onActivate } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { activeActivities, benchmark, mainDestinations, place } from "@/lib/engine";
 import useStartPlan, { PLAN_MODES } from "@/components/useStartPlan";
@@ -259,7 +259,7 @@ export default function ExplorePage() {
                     onClick={() => r.push(`/destinations/${d.DestinationID}`)}
                     role="button"
                     tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && r.push(`/destinations/${d.DestinationID}`)}
+                    onKeyDown={onActivate(() => r.push(`/destinations/${d.DestinationID}`))}
                     className="card-hover overflow-hidden text-left cursor-pointer flex flex-col"
                   >
                     <div className="h-[175px] w-full overflow-hidden">

@@ -90,7 +90,7 @@ export default function CatalogItemModal({ kind, item, onClose }) {
             View destination
           </Link>
         )}
-        {main && (
+        {main && main.Status !== "Limited" && (
           <button
             className="btn-p"
             onClick={() => {

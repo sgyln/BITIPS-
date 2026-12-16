@@ -4,7 +4,7 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import DestinationModal from "@/components/DestinationModal";
-import { Thumb } from "@/components/ui";
+import { Thumb, onActivate } from "@/components/ui";
 import { Chips, FilterBar, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { isMain } from "@/lib/engine";
@@ -131,7 +131,7 @@ export default function MapPage() {
                   onClick={() => selectCard(d)}
                   role="button"
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === "Enter" && selectCard(d)}
+                  onKeyDown={onActivate(() => selectCard(d))}
                   className={`flex items-center gap-3 bg-white border rounded-2xl p-2.5 cursor-pointer transition-all ${
                     isFocused ? "border-tx shadow-sm" : "border-bd hover:border-tx/30"
                   }`}

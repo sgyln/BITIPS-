@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
 
 export const Logo = ({ size = 48 }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width={size} height={size} fill="none">
@@ -36,25 +36,63 @@ export const Icon = ({ t, size = 24, color = "#4d4034" }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={ICN[t] || ICN.Heritage} /></svg>
 );
 
+// Accessible dialog: role=dialog + aria-modal, named by its first heading, focus moves in and returns on close,
+// Tab stays inside, and Esc closes only the topmost dialog. Typed-in forms are not thrown away by a stray backdrop click.
+const stack = [];
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+let uid = 0;
 export function Modal({ children, onClose, dark, wide }) {
+  const box = useRef(null), dirty = useRef(false), close = useRef(onClose), [id] = useState(() => `dlg-${++uid}`);
+  close.current = onClose;
   useEffect(() => {
-    const h = (e) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [onClose]);
+    const el = box.current, prev = document.activeElement;
+    stack.push(el);
+    const h = el.querySelector("h1,h2,h3");
+    if (h && !h.id) h.id = `${id}-title`;
+    if (h) el.setAttribute("aria-labelledby", h.id);
+    (el.querySelector("[autofocus]") || el.querySelector("input,select,textarea") || el.querySelector(FOCUSABLE) || el).focus();
+    const onKey = (e) => {
+      if (stack[stack.length - 1] !== el) return; // only the top dialog reacts
+      if (e.key === "Escape") { e.stopPropagation(); close.current(); }
+      if (e.key === "Tab") {
+        const f = [...el.querySelectorAll(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
+        if (!f.length) return;
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+    };
+    const onInput = () => { dirty.current = true; };
+    window.addEventListener("keydown", onKey);
+    el.addEventListener("input", onInput);
+    return () => {
+      window.removeEventListener("keydown", onKey); el.removeEventListener("input", onInput);
+      const i = stack.lastIndexOf(el); if (i >= 0) stack.splice(i, 1);
+      if (prev && typeof prev.focus === "function" && document.contains(prev)) prev.focus();
+    };
+  }, [id]);
   return (
-    <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 backdrop-blur-[3px] ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`fx-modal-pop relative bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 shadow-xl ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>
+    <div className={`fixed inset-0 z-[1000] grid place-items-center p-3 sm:p-5 backdrop-blur-[3px] ${dark ? "bg-tx/90" : "bg-tx/45"}`} onMouseDown={(e) => e.target === e.currentTarget && !dirty.current && onClose()}>
+      <div ref={box} role="dialog" aria-modal="true" tabIndex={-1} className={`fx-modal-pop relative bg-card rounded-3xl p-5 sm:p-8 w-full min-w-0 shadow-xl outline-none ${wide ? "max-w-[720px]" : "max-w-[560px]"} max-h-[92%] overflow-auto`}>
         <button type="button" aria-label="Close" onClick={onClose} className="absolute top-4 right-4 w-8 h-8 rounded-full grid place-items-center text-tx2 hover:bg-bg2 hover:text-tx transition-colors text-lg leading-none">✕</button>
         {children}
       </div>
     </div>
   );
 }
-export const Field = ({ label, error, children }) => (
-  <label className="block mt-3.5"><span className="block lab text-tx2 mb-1">{label}</span>{children}{error && <em className="not-italic text-df text-xs">{error}</em>}</label>
-);
+// Labels wrap their control; errors are linked with aria-describedby and announced.
+export const Field = ({ label, error, children }) => {
+  const [id] = useState(() => `fld-${++uid}`);
+  const child = isValidElement(children) ? cloneElement(children, { "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${id}-err` : undefined }) : children;
+  return <label className="block mt-3.5"><span className="block lab text-tx2 mb-1">{label}</span>{child}{error && <em id={`${id}-err`} role="alert" className="not-italic text-df text-xs block mt-1">{error}</em>}</label>;
+};
 export const Ends = ({ children }) => <div className="flex gap-2 justify-end mt-5 flex-wrap">{children}</div>;
 export const Thumb = ({ src, alt = "", icon = "Map", size = 52 }) => src
   ? <img src={src} alt={alt} loading="lazy" className="rounded-xl object-cover shrink-0" style={{ width: size, height: size }} />
   : <div className="rounded-xl bg-bg2 grid place-items-center shrink-0" style={{ width: size, height: size }}><Icon t={icon} /></div>;
+
+// Keyboard support for clickable cards (role="button"): Enter and Space both activate, Space doesn't scroll.
+export const onActivate = (fn) => (e) => {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); }
+};

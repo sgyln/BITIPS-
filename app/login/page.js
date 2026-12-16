@@ -13,6 +13,7 @@ export default function LoginPage() {
   const { login, register, resetPassword, notice, signedIn, toast } = useApp();
   const [mode, setMode] = useState("in");
   const [step, setStep] = useState(0);
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState({});
   const [banner, setBanner] = useState("");
   const [info, setInfo] = useState("");
@@ -224,7 +225,7 @@ export default function LoginPage() {
                   <Field label="Password" error={err.pw}>
                     <input
                       className={`input ${bad("pw")}`}
-                      type="password"
+                      type={showPw ? "text" : "password"}
                       value={f.pw}
                       onChange={on("pw")}
                       autoComplete="new-password"
@@ -235,13 +236,14 @@ export default function LoginPage() {
                   <Field label="Confirm password" error={err.pw2}>
                     <input
                       className={`input ${bad("pw2")}`}
-                      type="password"
+                      type={showPw ? "text" : "password"}
                       value={f.pw2}
                       onChange={on("pw2")}
                       autoComplete="new-password"
                       placeholder="Re-enter your password"
                     />
                   </Field>
+                  <label className="flex items-center gap-2 text-[13px] text-tx2 -mt-1"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> Show password</label>
                 </div>
               )}
 
@@ -282,17 +284,18 @@ export default function LoginPage() {
                   autoComplete="email"
                 />
               </Field>
-              {!forgot && (
+              {!forgot && (<>
                 <Field label="Password" error={err.pw}>
                   <input
                     className={`input ${bad("pw")}`}
-                    type="password"
+                    type={showPw ? "text" : "password"}
                     value={f.pw}
                     onChange={on("pw")}
                     autoComplete="current-password"
                   />
                 </Field>
-              )}
+                <label className="flex items-center gap-2 text-[13px] text-tx2 -mt-1"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> Show password</label>
+              </>)}
               <button className="btn-p w-full mt-5" disabled={busy || signedIn}>
                 {busy || signedIn ? "Please wait…" : forgot ? "Send reset link" : "Sign in"}
               </button>

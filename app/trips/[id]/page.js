@@ -42,7 +42,7 @@ export default function StudioPage() {
     };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [m, locked, failProvider, toast]);
-  if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips"><div className="p-8">Trip not found. <Link className="underline" href="/trips">Back to My Trips</Link></div></Shell>;
+  if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Trip not found"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><p className="text-tx2 mt-1">It may have been deleted, or the link is wrong.</p><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
   const { it, totals: T, fmt } = v, D = v.days[Math.min(day, v.days.length - 1)], close = () => setM(null), df = T.deficit;
   const booked = it.Status === "Booked";
   const isLast = D.date === v.days[v.days.length - 1].date;
@@ -100,7 +100,7 @@ export default function StudioPage() {
   ];
 
   return (
-    <Shell active="Trips">
+    <Shell active="Trips" title={it.ItineraryName}>
       <div className="flex-1 flex flex-col overflow-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(460px,700fr)_minmax(280px,660fr)] min-h-0">
         <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0">
           <div className="flex justify-between items-center gap-3 flex-wrap">
@@ -148,7 +148,7 @@ export default function StudioPage() {
                               {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doStatus(s.item.ItineraryItemID, "Completed")}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
                             </>
                           )}
-                          {mode === "Plan" && !booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
+                          {mode === "Plan" && !booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" aria-label={`Remove ${s.name}`} onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
                         </div>
                       </div>
                     </div>); })}
@@ -183,6 +183,7 @@ export default function StudioPage() {
         <button className="text-br text-xs font-medium hover:underline" aria-expanded={m?.k === "brk"} onClick={() => setM(m?.k === "brk" ? null : { k: "brk" })}>Breakdown</button>
         <span className="flex-1" />
         {df > 0 ? <button disabled={booked} className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
+        {booked ? <Link href={`/trips/${itId}/receipt`} className="btn-sm flex items-center">View receipt</Link> : <Link href={`/trips/${itId}/checkout`} className="btn-p !h-10 !px-5 flex items-center">Book trip</Link>}
         {m?.k === "brk" && <div className="absolute bottom-full left-4 md:left-8 mb-2 w-[260px] bg-card border border-bd rounded-2xl shadow-xl p-3 z-[600] fx-modal-pop">
           {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"], ["Other", T.other, "#9ca3af"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
         </div>}
@@ -195,7 +196,7 @@ export default function StudioPage() {
       {m?.k === "edit" && <EditModal itId={itId} onClose={close} />}
       {m?.k === "exp" && <ExportModal itId={itId} onClose={close} />}
       {m?.k === "opt" && <AdjustModal itId={itId} onClose={close} onEdit={() => setM({ k: "edit" })} />}
-      {m?.k === "fb" && <FeedbackModal initial={m} onClose={close} onSubmit={submitFeedbackDb} />}
+      {m?.k === "fb" && <FeedbackModal initial={m} targets={[...D.stops.map((s) => [s.kind, s.row.ActivityID || s.row.MealID, s.name]), ...(D.stay ? [["lodging", D.stay.row.AccommodationID, D.stay.row.AccommodationName]] : [])]} onClose={close} onSubmit={submitFeedbackDb} />}
       {m?.k === "skip" && <SkipModal item={m.item} name={m.name} onClose={close} onConfirm={(reason) => { doStatus(m.item.ItineraryItemID, "Skipped", reason); close(); }} />}
       {m?.k === "grp" && <GroupModal itId={itId} region={v.dest.Region} onClose={close} />}
     </Shell>
@@ -215,23 +216,26 @@ function SwapModal({ itId, item, onPick, onClose, fmt }) {
   );
 }
 
-function FeedbackModal({ initial, onClose, onSubmit }) {
+function FeedbackModal({ initial, targets = [], onClose, onSubmit }) {
   // Default is a quick star rating. Reporting a problem is one click away, not a form the person has to parse.
   const [scope, setScope] = useState(initial?.scope || "GeneralTrip");
   const [rating, setRating] = useState(0);
   const [msg, setMsg] = useState("");
   const [problem, setProblem] = useState(false);
+  const [target, setTarget] = useState(initial?.targetId != null ? `${initial.targetType}:${initial.targetId}` : "");
+  const MAX = 1000;
   const isReport = problem && (scope === "SafetyComplaint" || scope === "InaccuracyReport");
   const submit = (e) => {
     e.preventDefault();
-    if (isReport ? !msg.trim() : !rating) return;
+    if (isReport ? !msg.trim() || (scope === "InaccuracyReport" && !target) : !rating) return;
+    const [tType, tId] = target ? target.split(":") : [null, null];
     onSubmit({
       FeedbackScope: scope,
       FeedbackCategory: scope === "SafetyComplaint" ? "Safety" : scope === "InaccuracyReport" ? "ListingAccuracy" : "TripExperience",
       Rating: scope === "InaccuracyReport" ? null : rating || null,
       Message: msg.trim(),
-      TargetType: initial?.targetType || null,
-      TargetID: initial?.targetId || null,
+      TargetType: isReport && tType ? tType : initial?.targetType || null,
+      TargetID: isReport && tId ? Number(tId) : initial?.targetId || null,
       IsSafetyIssue: scope === "SafetyComplaint",
     });
   };
@@ -243,18 +247,20 @@ function FeedbackModal({ initial, onClose, onSubmit }) {
           <div className="flex gap-1 mt-4" role="radiogroup" aria-label="Rating">
             {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)} className={`text-4xl leading-none transition-transform hover:scale-110 ${n <= rating ? "text-hi" : "text-bd"}`}>★</button>)}
           </div>
-          <textarea className="input mt-4 !h-20 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Anything to add? (optional)" />
+          <textarea aria-label="Comment (optional)" maxLength={MAX} className="input mt-4 !h-20 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Anything to add? (optional)" />
           <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(true); setScope("InaccuracyReport"); }}>Report a problem instead</button>
         </> : <>
           <h2 className="text-[22px] font-semibold">Report a problem</h2>
           <div className="flex gap-2 mt-3 flex-wrap">
             {[["InaccuracyReport", "Wrong info (price, hours, closed)"], ["SafetyComplaint", "Safety concern"]].map(([k, l]) => <button key={k} type="button" onClick={() => setScope(k)} className={`chip ${scope === k ? "chip-on" : ""}`}>{l}</button>)}
           </div>
-          <textarea className="input mt-3 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="What happened?" />
+          {scope === "InaccuracyReport" && <select aria-label="Which place?" className="input mt-3" value={target} onChange={(e) => setTarget(e.target.value)}><option value="">Which place is it about?</option>{targets.map(([k, idv, name]) => <option key={`${k}:${idv}`} value={`${k}:${idv}`}>{name}</option>)}</select>}
+          <textarea aria-label="What happened?" maxLength={MAX} className="input mt-3 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="What happened?" />
+          <p className="lab text-tx2 text-right">{msg.length}/{MAX}</p>
           {scope === "SafetyComplaint" && <p className="lab text-df mt-2">Safety reports go straight to an administrator.</p>}
           <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(false); setScope(initial?.scope || "GeneralTrip"); }}>← Back to rating</button>
         </>}
-        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p" disabled={isReport ? !msg.trim() : !rating}>Send</button></Ends>
+        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p" disabled={isReport ? !msg.trim() || (scope === "InaccuracyReport" && !target) : !rating}>Send</button></Ends>
       </form>
     </Modal>
   );
