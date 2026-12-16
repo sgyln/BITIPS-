@@ -2,6 +2,7 @@
 import { useState } from "react";
 import AdminShell from "@/components/AdminShell";
 import { Ends, Field, Modal } from "@/components/ui";
+import { ActiveFilters, Chips, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { audit, insert } from "@/lib/db";
 import MapView from "@/components/MapView";
@@ -22,7 +23,20 @@ const blank = (e) => Object.fromEntries(ENT[e].fields.map(([k, , t]) => [k, Arra
 export default function CatalogPage() {
   const { db, user, save: persist, toast } = useApp(), [tab, setTab] = useState("destination"), [form, setForm] = useState(null), [err, setErr] = useState({}), [q, setQ] = useState("");
   const [del, setDel] = useState(null), [busy, setBusy] = useState(false), [fail, setFail] = useState("");
-  const E = ENT[tab], rows = db[tab].filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase()));
+  const [fStatus, setFStatus] = useState("All"), [fRegion, setFRegion] = useState("All"), [fData, setFData] = useState("All");
+  const E = ENT[tab];
+  const regionOfRow = (r) => (tab === "destination" ? r.Region : place(db, r.DestinationID)?.Region);
+  const baseRows = db[tab].filter((r) => (!q || JSON.stringify(r).toLowerCase().includes(q.toLowerCase())) && (fRegion === "All" || regionOfRow(r) === fRegion) && (fData === "All" || (r.DataStatus || "—") === fData));
+  const rows = baseRows.filter((r) => fStatus === "All" || r[E.status] === fStatus);
+  const statusOpts = [...new Set(db[tab].map((r) => r[E.status]).filter(Boolean))];
+  const regionOpts = [...new Set(db.destination.map((d) => d.Region).filter(Boolean))].sort();
+  const resetF = () => { setQ(""); setFStatus("All"); setFRegion("All"); setFData("All"); };
+  const fPills = [
+    q && { key: "q", label: `“${q}”`, clear: () => setQ("") },
+    fStatus !== "All" && { key: "s", label: fStatus, clear: () => setFStatus("All") },
+    fRegion !== "All" && { key: "r", label: fRegion, clear: () => setFRegion("All") },
+    fData !== "All" && { key: "d", label: fData, clear: () => setFData("All") },
+  ].filter(Boolean);
   const places = db.destination.filter((d) => d.Status !== "Archived"), mains = places.filter(isMain);
   const open = (r) => { setErr({}); setFail(""); setForm(r ? { id: r[E.pk], v: { ...blank(tab), ...r, _main: tab === "destination" ? isMain(r) : false } } : { id: null, v: blank(tab) }); };
   const save = async () => {
@@ -73,12 +87,20 @@ export default function CatalogPage() {
     <AdminShell active="Catalog">
       <div className="max-w-[1200px] flex flex-col gap-4">
         <div className="flex justify-between items-center flex-wrap gap-3"><div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Travel master data</h1><div className="text-tx2">Add, edit or archive catalog records. Changes feed the itinerary generator immediately.</div></div><button className="btn-p" onClick={() => open(null)}>+ Add record</button></div>
-        <div className="flex gap-2 flex-wrap">{Object.entries(ENT).map(([k, e]) => <button key={k} className={`chip ${tab === k ? "chip-on" : ""}`} onClick={() => { setTab(k); setQ(""); }}>{e.label}</button>)}</div>
-        <input className="input !max-w-[360px]" placeholder="Filter records" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex gap-2 flex-wrap">{Object.entries(ENT).map(([k, e]) => <button key={k} className={`chip ${tab === k ? "chip-on" : ""}`} onClick={() => { setTab(k); resetF(); }}>{e.label} <span className="opacity-70 font-normal">{db[k].length}</span></button>)}</div>
+        <div className="box !p-4 flex flex-col gap-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr]">
+            <SearchBox value={q} onChange={setQ} placeholder={`Search ${E.label.toLowerCase()}...`} />
+            <Select label="Region" value={fRegion} onChange={setFRegion} options={[["All", "All regions"], ...regionOpts.map((r) => [r, r])]} />
+            {tab !== "destination" ? <Select label="Data status" value={fData} onChange={setFData} options={[["All", "Any data status"], ...DS.map((d) => [d, d])]} /> : <span />}
+          </div>
+          <Chips small label="Status" options={[["All", "All", baseRows.length], ...statusOpts.map((x) => [x, x, baseRows.filter((r) => r[E.status] === x).length])]} value={fStatus} onChange={setFStatus} />
+          <ActiveFilters pills={fPills} onClearAll={resetF} count={rows.length} noun="record" />
+        </div>
         {tab === "destination" && <MapView numbered={false} stops={rows.filter((r) => r.Status !== "Archived").map((r) => ({ id: r.DestinationID, lat: r.Latitude, lng: r.Longitude, name: r.DestinationName }))} onSelect={(s) => open(db.destination.find((d) => d.DestinationID === s.id))} className="h-[320px] rounded-[20px] overflow-hidden border border-bd shrink-0" />}
         <div className="box !p-0 overflow-auto shrink-0"><table className="w-full"><thead><tr>{E.cols.map((c) => <th key={c} className="th">{c.replace(/([A-Z])/g, " $1").trim()}</th>)}{tab !== "destination" && <th className="th">Location</th>}<th className="th">Data status</th><th className="th" /></tr></thead>
           <tbody>{rows.map((r) => <tr key={r[E.pk]} className={r[E.status] === "Archived" ? "opacity-50" : ""}>{E.cols.map((c) => <td key={c} className="td">{show(r, c)}</td>)}{tab !== "destination" && <td className="td">{place(db, r.DestinationID)?.DestinationName}</td>}<td className="td">{r.DataStatus || (tab === "destination" && isMain(r) ? "Main destination" : "—")}</td><td className="td whitespace-nowrap text-right"><button className="btn-sm mr-2" onClick={() => open(r)}>Edit</button><button className="btn-sm" onClick={() => archive(r)}>{r[E.status] === "Archived" ? "Restore" : "Archive"}</button><button className="btn-sm ml-2 text-df" onClick={() => { setFail(""); setDel(r); }}>Delete</button></td></tr>)}</tbody></table>
-          {!rows.length && <div className="p-5 text-tx2">No records.</div>}</div>
+          {!rows.length && <div className="p-5 text-tx2">{db[tab].length ? <>No records match these filters. <button className="text-br font-medium hover:underline" onClick={resetF}>Clear filters</button></> : "No records yet."}</div>}</div>
       </div>
       {form && <Modal onClose={() => setForm(null)} wide><h2 className="text-[22px] font-semibold">{form.id ? "Edit" : "Add"} {E.label.toLowerCase()}</h2>
         <div className="grid sm:grid-cols-2 gap-x-3">{E.fields.map(([k, l, t]) => <div key={k} className={t === "check" || t === "image" || t === "stops" ? "sm:col-span-2" : ""}>{t === "check" ? <label className="flex gap-2 items-center mt-4"><input type="checkbox" checked={!!form.v[k]} onChange={(e) => setForm({ ...form, v: { ...form.v, [k]: e.target.checked } })} />{l}</label> :

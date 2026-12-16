@@ -2,26 +2,28 @@
 import Link from "next/link";
 import { Icon, Logo } from "@/components/ui";
 
-const NAV = [
-  ["Explore", "/"],
-  ["Browse", "/search"],
-  ["Map", "/map"],
-  ["Trips", "/trips"],
-  ["Budget", "/budget"],
-  ["Profile", "/profile"],
+// Grouped by what the traveler is doing: discovering places, planning trips, or managing their account.
+const GROUPS = [
+  ["Discover", [["Explore", "/"], ["Browse", "/search"], ["Map", "/map"]]],
+  ["Plan", [["Trips", "/trips"], ["Budget", "/budget"]]],
+  ["Account", [["Profile", "/profile"]]],
 ];
 
 export default function Shell({ active, children, banner }) {
   return (
     <div className="flex flex-col-reverse md:flex-row h-dvh">
-      <nav className="w-full md:w-20 shrink-0 bg-bg2 border-t md:border-t-0 md:border-r border-bd flex md:flex-col items-center justify-around md:justify-start gap-1 md:gap-4 py-2 md:py-7 px-1">
+      <nav className="w-full md:w-20 shrink-0 bg-bg2 border-t md:border-t-0 md:border-r border-bd flex md:flex-col items-center justify-around md:justify-start gap-1 md:gap-3 py-2 md:py-6 px-1">
         <Link href="/" className="hidden md:block mb-2 hover:opacity-90 transition-opacity" title="BITIPS Home">
           <Logo />
         </Link>
-        {NAV.map(([l, href]) => (
+        {GROUPS.map(([g, items], gi) => (
+          <div key={g} className={`contents md:flex md:flex-col md:items-center md:gap-3 ${g === "Account" ? "md:mt-auto" : ""} ${gi > 0 && g !== "Account" ? "md:pt-3 md:border-t md:border-bd" : ""}`}>
+            <span className="hidden md:block text-[9px] uppercase tracking-[1px] text-tx2/80 font-semibold">{g}</span>
+            {items.map(([l, href]) => (
           <Link
             key={l}
             href={href}
+            aria-current={active === l ? "page" : undefined}
             className={`flex flex-col items-center gap-1 lab transition-colors ${active === l ? "text-tx font-semibold" : "text-tx2 hover:text-tx"}`}
           >
             <span className={`w-12 md:w-14 h-8 rounded-2xl grid place-items-center transition-colors ${active === l ? "bg-hi" : "hover:bg-card/70"}`}>
@@ -29,6 +31,8 @@ export default function Shell({ active, children, banner }) {
             </span>
             <span className="text-[10px] md:text-[11px]">{l}</span>
           </Link>
+            ))}
+          </div>
         ))}
       </nav>
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">{banner}{children}</div>

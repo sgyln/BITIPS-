@@ -9,6 +9,7 @@ import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
 import ExtLink from "@/components/ExtLink";
 import { Icon, Thumb } from "@/components/ui";
+import { ActiveFilters, Chips, DURATIONS, EmptyResults, PRICE_OPTS, SearchBox, Select, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { activeActivities, benchmark, catalog, fD, fT, isMain, mainDestinations, place } from "@/lib/engine";
@@ -20,7 +21,10 @@ export default function DestinationDetailPage() {
   const { db, fmt, picks, setPicks, toast } = useApp();
   const start = useStartPlan();
 
-  const [tab, setTab] = useState("Overview");
+  const [tab, setTabRaw] = useState("Overview");
+  const [fq, setFq] = useState(""), [fType, setFType] = useState("All"), [fPrice, setFPrice] = useState("All"), [fSort, setFSort] = useState("rec"), [fExtra, setFExtra] = useState("All");
+  const resetF = () => { setFq(""); setFType("All"); setFPrice("All"); setFExtra("All"); };
+  const setTab = (t) => { setTabRaw(t); resetF(); setFSort("rec"); };
   const [selPoi, setSelPoi] = useState(null);
   const [selItem, setSelItem] = useState(null);
 
@@ -56,6 +60,26 @@ export default function DestinationDetailPage() {
   }
 
   const { main, acts, stays, meals, transports, bench, nearby } = data;
+  const fs = fq.trim().toLowerCase();
+  const txt = (...parts) => !fs || parts.join(" ").toLowerCase().includes(fs);
+  const fActs = sortBy(acts.filter((a) => (fType === "All" || a.ActivityType === fType) && matchPrice(fPrice, a.ActivityCost) && matchDuration(fExtra, a.Duration) && txt(a.ActivityName, a.Description, place(db, a.DestinationID)?.DestinationName)), fSort, (a) => a.ActivityCost, (a) => a.ActivityName);
+  const fStays = sortBy(stays.filter((x) => (fType === "All" || x.AccommodationType === fType) && matchPrice(fPrice, x.PricePerNight) && (fExtra === "All" || (x.Rating || 0) >= Number(fExtra)) && txt(x.AccommodationName, x.Address, place(db, x.DestinationID)?.DestinationName)), fSort, (x) => x.PricePerNight, (x) => x.AccommodationName, (x) => x.Rating);
+  const fMeals = sortBy(meals.filter((x) => (fType === "All" || x.MealType === fType) && matchPrice(fPrice, x.Price) && (fExtra === "All" || x.Cuisine === fExtra) && txt(x.MealName, x.Description, x.Cuisine)), fSort, (x) => x.Price, (x) => x.MealName);
+  const fTrans = sortBy(transports.filter((x) => (fType === "All" || x.TransportType === fType) && txt(x.TransportType, x.RouteDescription, x.ProviderName)), fSort, (x) => x.Fare, (x) => x.TransportType);
+  const uniq = (arr) => [...new Set(arr.filter(Boolean))].sort();
+  const cnt = (arr, key) => (t) => [t, t, t === "All" ? arr.length : arr.filter((x) => x[key] === t).length];
+  const FCFG = {
+    Activities: { ph: "Search activities...", types: ["All", ...uniq(acts.map((a) => a.ActivityType))].map(cnt(acts, "ActivityType")), extra: DURATIONS, extraLabel: "Length", n: fActs.length, noun: ["activity", "activities"] },
+    Stays: { ph: "Search stays or addresses...", types: ["All", ...uniq(stays.map((x) => x.AccommodationType))].map(cnt(stays, "AccommodationType")), extra: [["All", "Any rating"], ["3", "3★ and up"], ["4", "4★ and up"], ["4.5", "4.5★ and up"]], extraLabel: "Rating", n: fStays.length, noun: "stay", rating: true },
+    Dining: { ph: "Search dishes or cuisine...", types: ["All", ...uniq(meals.map((x) => x.MealType))].map(cnt(meals, "MealType")), extra: [["All", "Any cuisine"], ...uniq(meals.map((x) => x.Cuisine)).map((c) => [c, c])], extraLabel: "Cuisine", n: fMeals.length, noun: "option" },
+    Transport: { ph: "Search routes or providers...", types: ["All", ...uniq(transports.map((x) => x.TransportType))].map(cnt(transports, "TransportType")), n: fTrans.length, noun: "option", noPrice: true },
+  }[tab];
+  const fPills = FCFG ? [
+    fq && { key: "q", label: `“${fq.trim()}”`, clear: () => setFq("") },
+    fType !== "All" && { key: "t", label: fType, clear: () => setFType("All") },
+    fPrice !== "All" && { key: "p", label: priceLabel(fPrice, fmt), clear: () => setFPrice("All") },
+    fExtra !== "All" && FCFG.extra && { key: "e", label: FCFG.extra.find(([v]) => v === fExtra)?.[1], clear: () => setFExtra("All") },
+  ].filter(Boolean) : [];
   const cleanDesc = (dest.Description || "").replace(/\s*\(main destination\)$/, "");
   const mapStops = nearby.map((d) => ({ id: d.DestinationID, lat: d.Latitude, lng: d.Longitude, name: d.DestinationName }));
 
@@ -180,6 +204,19 @@ export default function DestinationDetailPage() {
             ))}
           </div>
 
+          {FCFG && (
+            <div className="box !p-4 flex flex-col gap-3 fx-frame-enter">
+              <div className={`grid gap-2.5 sm:grid-cols-2 ${FCFG.noPrice ? "lg:grid-cols-[2fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr]"}`}>
+                <SearchBox value={fq} onChange={setFq} placeholder={FCFG.ph} />
+                {!FCFG.noPrice && <Select label="Price" value={fPrice} onChange={setFPrice} options={PRICE_OPTS(fmt)} />}
+                {FCFG.extra && <Select label={FCFG.extraLabel} value={fExtra} onChange={setFExtra} options={FCFG.extra} />}
+                <Select label="Sort" value={fSort} onChange={setFSort} options={[["rec", "Recommended"], ["low", "Price: low to high"], ["high", "Price: high to low"], ["az", "Name: A to Z"], ...(FCFG.rating ? [["rating", "Highest rated"]] : [])]} />
+              </div>
+              {FCFG.types.length > 2 && <Chips small options={FCFG.types} value={fType} onChange={setFType} />}
+              <ActiveFilters pills={fPills} onClearAll={resetF} count={FCFG.n} noun={FCFG.noun} />
+            </div>
+          )}
+
           {/* Overview Tab */}
           {tab === "Overview" && (
             <div key="Overview" className="fx-frame-enter grid lg:grid-cols-[1.2fr_1fr] gap-6 items-start">
@@ -255,9 +292,9 @@ export default function DestinationDetailPage() {
 
           {/* Activities Tab */}
           {tab === "Activities" && (
-            acts.length ? (
+            fActs.length ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {acts.map((a) => {
+                {fActs.map((a) => {
                   const queued = picks.includes(a.ActivityID);
                   const pl = place(db, a.DestinationID);
                   return (
@@ -304,15 +341,15 @@ export default function DestinationDetailPage() {
                 })}
               </div>
             ) : (
-              <div className="note">No activities cataloged for {dest.DestinationName} yet.</div>
+              acts.length ? <EmptyResults onReset={resetF} /> : <div className="note">No activities cataloged for {dest.DestinationName} yet.</div>
             )
           )}
 
           {/* Stays Tab */}
           {tab === "Stays" && (
-            stays.length ? (
+            fStays.length ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {stays.map((s) => {
+                {fStays.map((s) => {
                   const pl = place(db, s.DestinationID);
                   return (
                     <button
@@ -345,15 +382,15 @@ export default function DestinationDetailPage() {
                 })}
               </div>
             ) : (
-              <div className="note">No stays cataloged for {dest.Region} yet.</div>
+              stays.length ? <EmptyResults onReset={resetF} /> : <div className="note">No stays cataloged for {dest.Region} yet.</div>
             )
           )}
 
           {/* Dining Tab */}
           {tab === "Dining" && (
-            meals.length ? (
+            fMeals.length ? (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {meals.map((m) => {
+                {fMeals.map((m) => {
                   const pl = place(db, m.DestinationID);
                   return (
                     <button
@@ -386,19 +423,19 @@ export default function DestinationDetailPage() {
                 })}
               </div>
             ) : (
-              <div className="note">No dining options cataloged for {dest.Region} yet.</div>
+              meals.length ? <EmptyResults onReset={resetF} /> : <div className="note">No dining options cataloged for {dest.Region} yet.</div>
             )
           )}
 
           {/* Transport Tab */}
           {tab === "Transport" && (
-            transports.length ? (
+            fTrans.length ? (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {transports.map((t) => (
+                {fTrans.map((t) => (
                   <div key={t.TransportID} className="box flex items-center justify-between gap-3">
                     <div>
                       <div className="font-semibold">{t.TransportType}</div>
-                      <div className="lab text-tx2">{place(db, t.DestinationID)?.DestinationName || dest.Region}</div>
+                      <div className="lab text-tx2">{t.RouteDescription || place(db, t.DestinationID)?.DestinationName || dest.Region}</div>
                     </div>
                     <div className="text-right">
                       <div className="font-semibold text-br">{fmt(t.Fare)}</div>
@@ -408,7 +445,7 @@ export default function DestinationDetailPage() {
                 ))}
               </div>
             ) : (
-              <div className="note">No local transport options cataloged for {dest.Region} yet.</div>
+              transports.length ? <EmptyResults onReset={resetF} /> : <div className="note">No local transport options cataloged for {dest.Region} yet.</div>
             )
           )}
         </div>

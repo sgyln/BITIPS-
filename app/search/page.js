@@ -7,6 +7,7 @@ import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb } from "@/components/ui";
+import { ActiveFilters, DURATIONS, PRICE_OPTS, SearchBox, Select, matchDuration, priceLabel } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { activeActivities, benchmark, fD, place } from "@/lib/engine";
@@ -21,6 +22,7 @@ export default function BrowsePage() {
   const [region, setRegion] = useState("All");
   const [priceCap, setPriceCap] = useState("All");
   const [sortBy, setSortBy] = useState("rec");
+  const [extra, setExtra] = useState("All"); // tab-specific: activity length, stay rating, or cuisine
   const [selPoi, setSelPoi] = useState(null);
   const [selItem, setSelItem] = useState(null);
 
@@ -28,7 +30,7 @@ export default function BrowsePage() {
   const subCat = search.c || "All";
   const q = (search.q || "").trim().toLowerCase();
 
-  const setTab = (nextTab) => setSearch({ ...search, tab: nextTab, c: "All" });
+  const setTab = (nextTab) => { setSearch({ ...search, tab: nextTab, c: "All" }); setExtra("All"); };
   const setSubCat = (c) => setSearch({ ...search, c });
   const setQuery = (val) => setSearch({ ...search, q: val });
 
@@ -60,6 +62,7 @@ export default function BrowsePage() {
       .filter((a) => {
         if (!matchRegion(a.DestinationID)) return false;
         if (!matchPrice(a.ActivityCost)) return false;
+        if (tab === "Activities" && !matchDuration(extra, a.Duration)) return false;
         if (subCat !== "All" && ACT_TYPES.includes(subCat) && a.ActivityType !== subCat) return false;
         const pl = place(db, a.DestinationID);
         if (q && !`${a.ActivityName} ${a.ActivityType} ${a.Description} ${pl?.DestinationName} ${pl?.Region}`.toLowerCase().includes(q)) return false;
@@ -73,6 +76,7 @@ export default function BrowsePage() {
         if (!pl || pl.Status === "Archived") return false;
         if (!matchRegion(s.DestinationID)) return false;
         if (!matchPrice(s.PricePerNight)) return false;
+        if (tab === "Stays" && extra !== "All" && (s.Rating || 0) < Number(extra)) return false;
         if (subCat !== "All" && STAY_TYPES.includes(subCat) && s.AccommodationType !== subCat) return false;
         if (q && !`${s.AccommodationName} ${s.AccommodationType} ${s.Address} ${pl.DestinationName} ${pl.Region}`.toLowerCase().includes(q)) return false;
         return true;
@@ -85,6 +89,7 @@ export default function BrowsePage() {
         if (!pl || pl.Status === "Archived") return false;
         if (!matchRegion(m.DestinationID)) return false;
         if (!matchPrice(m.Price)) return false;
+        if (tab === "Dining" && extra !== "All" && m.Cuisine !== extra) return false;
         if (subCat !== "All" && MEAL_TYPES.includes(subCat) && m.MealType !== subCat) return false;
         if (q && !`${m.MealName} ${m.MealType} ${m.Cuisine} ${m.Description} ${pl.DestinationName} ${pl.Region}`.toLowerCase().includes(q)) return false;
         return true;
@@ -103,7 +108,7 @@ export default function BrowsePage() {
       stays: sortPrice(stays, (s) => s.PricePerNight, (s) => s.AccommodationName),
       meals: sortPrice(meals, (m) => m.Price, (m) => m.MealName),
     };
-  }, [db, q, region, priceCap, subCat, sortBy]);
+  }, [db, q, region, priceCap, subCat, sortBy, tab, extra]);
 
   if (!db) return null;
 
@@ -126,17 +131,32 @@ export default function BrowsePage() {
       ? STAY_TYPES
       : tab === "Dining"
       ? MEAL_TYPES
-      : tab === "All"
-      ? ACT_TYPES
       : [];
 
-  const hasFilters = q || region !== "All" || priceCap !== "All" || subCat !== "All" || sortBy !== "rec";
+  const cuisines = [...new Set((db.meal_option || []).map((m) => m.Cuisine).filter(Boolean))].sort();
+  const EXTRA = {
+    Activities: ["Length", DURATIONS],
+    Stays: ["Rating", [["All", "Any rating"], ["3", "3★ and up"], ["4", "4★ and up"], ["4.5", "4.5★ and up"]]],
+    Dining: ["Cuisine", [["All", "Any cuisine"], ...cuisines.map((c) => [c, c])]],
+  }[tab];
+  const pills = [
+    search.q && { key: "q", label: `“${search.q.trim()}”`, clear: () => setQuery("") },
+    region !== "All" && { key: "r", label: region, clear: () => setRegion("All") },
+    priceCap !== "All" && { key: "p", label: priceLabel(priceCap, fmt), clear: () => setPriceCap("All") },
+    subCat !== "All" && { key: "c", label: subCat, clear: () => setSubCat("All") },
+    EXTRA && extra !== "All" && { key: "e", label: EXTRA[1].find(([v]) => v === extra)?.[1], clear: () => setExtra("All") },
+  ].filter(Boolean);
+  const hasFilters = pills.length > 0;
   const clearAll = () => {
-    setSearch({ q: "", c: "All", tab: "All" });
+    setSearch({ q: "", c: "All", tab });
     setRegion("All");
     setPriceCap("All");
-    setSortBy("rec");
+    setExtra("All");
   };
+  // On "All", each section previews a few results and links to its own tab, instead of one endless page.
+  const PREVIEW = 6;
+  const cap = (arr) => (tab === "All" ? arr.slice(0, PREVIEW) : arr);
+  const SeeAll = ({ k, n }) => tab === "All" && n > PREVIEW ? <button type="button" onClick={() => setTab(k)} className="self-start text-br font-medium text-sm hover:underline">See all {n} {k.toLowerCase()} →</button> : null;
 
   const toggleQueue = (e, a) => {
     e.stopPropagation();
@@ -174,25 +194,8 @@ export default function BrowsePage() {
 
           {/* Search + Filters */}
           <div className="box !p-4 flex flex-col gap-3">
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr]">
-              <div className="relative">
-                <input
-                  className="input !h-11 pr-8"
-                  placeholder="Search places, activities, stays, cuisine..."
-                  value={search.q}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                {search.q && (
-                  <button
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => setQuery("")}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-tx2 hover:text-tx"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
+            <div className={`grid gap-2.5 sm:grid-cols-2 ${EXTRA ? "lg:grid-cols-[1.6fr_1fr_1fr_1fr_1fr]" : "lg:grid-cols-[1.6fr_1fr_1fr_1fr]"}`}>
+              <SearchBox value={search.q} onChange={setQuery} placeholder="Search places, activities, stays, cuisine..." />
               <select className="input !h-11" aria-label="Region" value={region} onChange={(e) => setRegion(e.target.value)}>
                 {regions.map((rg) => (
                   <option key={rg} value={rg}>
@@ -200,18 +203,14 @@ export default function BrowsePage() {
                   </option>
                 ))}
               </select>
-              <select className="input !h-11" aria-label="Price" value={priceCap} onChange={(e) => setPriceCap(e.target.value)}>
-                <option value="All">Any price</option>
-                <option value="Free">Free only</option>
-                <option value="500">Under {fmt(500)}</option>
-                <option value="1500">Under {fmt(1500)}</option>
-              </select>
+              <Select label="Price" value={priceCap} onChange={setPriceCap} options={PRICE_OPTS(fmt)} />
               <select className="input !h-11" aria-label="Sort" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
                 <option value="rec">Sort: Recommended</option>
                 <option value="low">Price: Low to High</option>
                 <option value="high">Price: High to Low</option>
                 <option value="az">Name: A to Z</option>
               </select>
+              {EXTRA && <Select label={EXTRA[0]} value={extra} onChange={setExtra} options={EXTRA[1]} />}
             </div>
 
             {/* Entity Tabs */}
@@ -234,17 +233,13 @@ export default function BrowsePage() {
                   </button>
                 ))}
               </div>
-              {hasFilters && (
-                <button type="button" onClick={clearAll} className="text-br font-medium text-xs hover:underline">
-                  Reset filters
-                </button>
-              )}
+
             </div>
 
             {/* Sub-category chips */}
             {subChips.length > 0 && (
               <div className="flex gap-2 flex-wrap pt-1 border-t border-bd">
-                <span className="lab text-tx2 self-center mr-1">Filter:</span>
+                <span className="lab text-tx2 self-center mr-1">Type:</span>
                 {subChips.map((c) => (
                   <button
                     key={c}
@@ -263,12 +258,14 @@ export default function BrowsePage() {
             )}
           </div>
 
+          {hasFilters && <ActiveFilters pills={pills} onClearAll={clearAll} />}
+
           {/* Destinations Section */}
           {showDests && dests.length > 0 && (
             <section className="flex flex-col gap-3">
               {tab === "All" && <h2 className="text-lg font-semibold">Destinations ({dests.length})</h2>}
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {dests.map((d) => {
+                {cap(dests).map((d) => {
                   const bench = benchmark(db, d.Region);
                   return (
                     <button
@@ -308,6 +305,7 @@ export default function BrowsePage() {
                   );
                 })}
               </div>
+              <SeeAll k="Destinations" n={dests.length} />
             </section>
           )}
 
@@ -316,7 +314,7 @@ export default function BrowsePage() {
             <section className="flex flex-col gap-3">
               {tab === "All" && <h2 className="text-lg font-semibold">Activities ({acts.length})</h2>}
               <div className="grid gap-3 md:grid-cols-2">
-                {acts.map((a) => {
+                {cap(acts).map((a) => {
                   const pl = place(db, a.DestinationID);
                   const queued = picks.includes(a.ActivityID);
                   return (
@@ -353,6 +351,7 @@ export default function BrowsePage() {
                   );
                 })}
               </div>
+              <SeeAll k="Activities" n={acts.length} />
             </section>
           )}
 
@@ -361,7 +360,7 @@ export default function BrowsePage() {
             <section className="flex flex-col gap-3">
               {tab === "All" && <h2 className="text-lg font-semibold">Stays &amp; Lodging ({stays.length})</h2>}
               <div className="grid gap-3 md:grid-cols-2">
-                {stays.map((s) => {
+                {cap(stays).map((s) => {
                   const pl = place(db, s.DestinationID);
                   return (
                     <button
@@ -386,6 +385,7 @@ export default function BrowsePage() {
                   );
                 })}
               </div>
+              <SeeAll k="Stays" n={stays.length} />
             </section>
           )}
 
@@ -394,7 +394,7 @@ export default function BrowsePage() {
             <section className="flex flex-col gap-3">
               {tab === "All" && <h2 className="text-lg font-semibold">Dining &amp; Meals ({meals.length})</h2>}
               <div className="grid gap-3 md:grid-cols-2">
-                {meals.map((m) => {
+                {cap(meals).map((m) => {
                   const pl = place(db, m.DestinationID);
                   return (
                     <button
@@ -419,6 +419,7 @@ export default function BrowsePage() {
                   );
                 })}
               </div>
+              <SeeAll k="Dining" n={meals.length} />
             </section>
           )}
 

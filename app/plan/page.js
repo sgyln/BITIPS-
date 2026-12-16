@@ -5,7 +5,8 @@ import Shell from "@/components/Shell";
 import { Ends, Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { daysBetween, mainDestinations } from "@/lib/engine";
-import { isoIn } from "@/components/useStartPlan";
+import { PLAN_MODES, isoIn } from "@/components/useStartPlan";
+import { normalizedPerPersonPerDay } from "@/lib/budget";
 import { CURS, DIETARY_OPTIONS } from "@/lib/consts";
 
 export default function PlanPage() {
@@ -32,6 +33,13 @@ export default function PlanPage() {
         <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Plan a trip</h1>
         <p className="text-tx2">Trip parameters feed the rule-based generator. Your saved preferences weight the options.{picks.length ? ` ${picks.length} queued activit${picks.length > 1 ? "ies" : "y"} will be included.` : ""}</p>
         <form onSubmit={submit} noValidate className="box max-w-[640px] mt-4">
+          <div className="lab text-tx2 mb-1.5">How do you want to plan?</div>
+          <div role="radiogroup" className="grid sm:grid-cols-3 gap-2 mb-1">
+            {PLAN_MODES.map(([k, title, desc]) => { const on = (f.planningMode || "Automatic") === k; return (
+              <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setF({ ...f, planningMode: k })} className={`text-left rounded-2xl border p-3 transition-colors ${on ? "border-tx bg-bg2" : "border-bd hover:border-tx/30"}`}>
+                <b className="block text-[13px]">{on ? "● " : "○ "}{title}</b><span className="block lab text-tx2 mt-1 font-normal">{desc}</span>
+              </button>); })}
+          </div>
           <Field label="Trip title" error={err.title}><input className={`input ${bad("title")}`} value={f.title} onChange={on("title")} placeholder="e.g. Weekend Heritage Escape" /></Field>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Origin" error={err.origin}><input className={`input ${bad("origin")}`} value={f.origin} onChange={on("origin")} /></Field>
@@ -43,14 +51,12 @@ export default function PlanPage() {
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <Field label="Display currency"><select className="input" value={f.cur} onChange={on("cur")}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="Planning mode">
-              <select className="input" value={f.planningMode || "Automatic"} onChange={on("planningMode")}>
-                <option value="Automatic">Plan My Trip for Me (Automatic)</option>
-                <option value="ExploreAndGenerate">Explore &amp; Generate</option>
-                <option value="Manual">Manual Trip Builder</option>
-              </select>
-            </Field>
           </div>
+          {(() => {
+            const days = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end).length : 0, ppd = normalizedPerPersonPerDay(f.budget || 0, f.trav || 0, days);
+            const cls = !ppd ? null : ppd < 2000 ? ["Budget-friendly", "bg-ev text-ok"] : ppd < 4500 ? ["Mid-range", "bg-af text-br"] : ["High-end", "bg-mo text-efg"];
+            return cls && <div className="note flex items-center gap-2 flex-wrap !my-2"><span>About <b className="text-tx">₱{Math.round(ppd).toLocaleString("en-US")}</b> per person per day</span><span className={`badge ${cls[1]}`}>{cls[0]}</span><span className="lab">Used to pick lodging, meals and activities in your price range.</span></div>;
+          })()}
           <div className="flex gap-2 flex-wrap mt-2">
             <button type="button" onClick={() => setF({ ...f, isGroupTrip: !f.isGroupTrip })} className={`chip ${f.isGroupTrip ? "chip-on" : ""}`}>{f.isGroupTrip ? "✓ " : ""}Group trip (individual requirements)</button>
           </div>

@@ -8,7 +8,7 @@ import QueuedBar from "@/components/QueuedBar";
 import { Icon, Thumb } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { activeActivities, benchmark, mainDestinations, place } from "@/lib/engine";
-import useStartPlan from "@/components/useStartPlan";
+import useStartPlan, { PLAN_MODES } from "@/components/useStartPlan";
 
 const BG = [
   "linear-gradient(135deg,#8a6a4a,#d1b383)",
@@ -230,6 +230,22 @@ export default function ExplorePage() {
 
         {/* Featured Destinations */}
         <div className="px-5 md:px-16 py-8 max-w-[1280px] mx-auto flex flex-col gap-10">
+          {/* Three ways to start, so nobody has to browse before they can plan */}
+          <section>
+            <h2 className="text-[22px] font-semibold">How do you want to plan?</h2>
+            <p className="text-tx2 text-sm mb-4">Pick the way that suits you. You can still change anything after the itinerary is built.</p>
+            <div className="grid gap-4 md:grid-cols-3">
+              {PLAN_MODES.map(([mode, title, desc], i) => (
+                <button key={mode} type="button" onClick={() => (mode === "ExploreAndGenerate" ? browseCategory("Activities", "All") : start(feat[0]?.DestinationID, mode))} className={`card-hover p-5 text-left flex flex-col gap-2 ${i === 0 ? "!border-tx/40" : ""}`}>
+                  <span className="flex items-center gap-2"><span className="w-7 h-7 rounded-full bg-bg2 grid place-items-center font-semibold text-xs">{i + 1}</span>{i === 0 && <span className="badge bg-hi text-tx">Quickest</span>}</span>
+                  <b className="text-base">{title}</b>
+                  <span className="text-tx2 text-sm flex-1">{desc}</span>
+                  <span className="text-br font-medium text-sm">{mode === "ExploreAndGenerate" ? "Start browsing →" : "Start →"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
           <section>
             <div className="flex items-end justify-between gap-4 mb-4 flex-wrap">
               <div>

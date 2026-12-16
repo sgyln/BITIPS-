@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import DestinationModal from "@/components/DestinationModal";
 import { Thumb } from "@/components/ui";
+import { ActiveFilters, Chips, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
 import { isMain } from "@/lib/engine";
 
@@ -12,6 +13,7 @@ export default function MapPage() {
   const { db } = useApp();
   const [q, setQ] = useState("");
   const [region, setRegion] = useState("All");
+  const [kind, setKind] = useState("All"), [cover, setCover] = useState("All"), [access, setAccess] = useState("All");
   const [sel, setSel] = useState(null);
   const [focus, setFocus] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
@@ -21,11 +23,23 @@ export default function MapPage() {
   const all = db.destination.filter((d) => d.Status !== "Archived");
   const regions = ["All", ...[...new Set(all.map((d) => d.Region).filter(Boolean))].sort()];
   const s = q.trim().toLowerCase();
-  const list = all.filter(
-    (d) =>
-      (region === "All" || d.Region === region) &&
-      (!s || `${d.DestinationName} ${d.City} ${d.Region} ${d.Description}`.toLowerCase().includes(s))
-  );
+  const byOthers = (d, skip) =>
+    (region === "All" || d.Region === region) &&
+    (!s || `${d.DestinationName} ${d.City} ${d.Region} ${d.Description}`.toLowerCase().includes(s)) &&
+    (skip === "kind" || kind === "All" || (kind === "Main" ? isMain(d) : !isMain(d))) &&
+    (skip === "cover" || cover === "All" || (cover === "Full" ? d.Status !== "Limited" : d.Status === "Limited")) &&
+    (access === "All" || (d.Accessibility || "Road") === access);
+  const list = all.filter((d) => byOthers(d));
+  const nKind = (k) => all.filter((d) => byOthers(d, "kind") && (k === "All" || (k === "Main" ? isMain(d) : !isMain(d)))).length;
+  const nCover = (k) => all.filter((d) => byOthers(d, "cover") && (k === "All" || (k === "Full" ? d.Status !== "Limited" : d.Status === "Limited"))).length;
+  const reset = () => { setQ(""); setRegion("All"); setKind("All"); setCover("All"); setAccess("All"); };
+  const pills = [
+    q && { key: "q", label: `“${q.trim()}”`, clear: () => setQ("") },
+    region !== "All" && { key: "r", label: region, clear: () => setRegion("All") },
+    kind !== "All" && { key: "k", label: kind === "Main" ? "Main destinations" : "Spots & attractions", clear: () => setKind("All") },
+    cover !== "All" && { key: "c", label: cover === "Full" ? "Full guide" : "Map only", clear: () => setCover("All") },
+    access !== "All" && { key: "a", label: `${access} access`, clear: () => setAccess("All") },
+  ].filter(Boolean);
   const stops = list.map((d) => ({ id: d.DestinationID, lat: d.Latitude, lng: d.Longitude, name: d.DestinationName }));
   const chosen = sel && all.find((d) => d.DestinationID === sel);
   const preview = focusedId && list.find((d) => d.DestinationID === focusedId);
@@ -48,29 +62,16 @@ export default function MapPage() {
             </div>
             <Link href="/search" className="btn">Browse full catalog →</Link>
           </div>
-          <div className="flex gap-2 flex-wrap mt-3">
-            <input
-              className="input !h-10 !max-w-[320px]"
-              placeholder="Search destinations..."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <select
-              className="input !h-10 !w-[200px]"
-              aria-label="Region"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-            >
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  {r === "All" ? "All regions" : r}
-                </option>
-              ))}
-            </select>
-            <span className="self-center text-tx2 text-xs">
-              {list.length} destination{list.length === 1 ? "" : "s"}
-            </span>
+          <div className="grid gap-2 mt-3 sm:grid-cols-[minmax(0,320px)_200px_200px]">
+            <SearchBox value={q} onChange={setQ} placeholder="Search destinations..." />
+            <Select label="Region" value={region} onChange={setRegion} options={regions.map((r) => [r, r === "All" ? "All regions" : r])} />
+            <Select label="Access" value={access} onChange={setAccess} options={[["All", "Any access"], ["Road", "Road access"], ["Boat", "Boat access"]]} />
           </div>
+          <div className="flex gap-x-5 gap-y-2 flex-wrap mt-3">
+            <Chips small label="Show" options={[["All", "Everything", nKind("All")], ["Main", "Main destinations", nKind("Main")], ["Spots", "Spots & attractions", nKind("Spots")]]} value={kind} onChange={setKind} />
+            <Chips small label="Coverage" options={[["All", "Any", nCover("All")], ["Full", "Full guide", nCover("Full")], ["Limited", "Map only", nCover("Limited")]]} value={cover} onChange={setCover} />
+          </div>
+          <div className="mt-2"><ActiveFilters pills={pills} onClearAll={reset} count={list.length} noun="destination" /></div>
         </div>
 
         <div className="flex-1 flex flex-col lg:flex-row-reverse min-h-0">
@@ -156,7 +157,7 @@ export default function MapPage() {
                 </div>
               );
             })}
-            {!list.length && <div className="note">No destinations match.</div>}
+            {!list.length && <div className="note">No destinations match. <button className="text-br font-medium hover:underline" onClick={reset}>Clear filters</button></div>}
           </div>
         </div>
       </div>
