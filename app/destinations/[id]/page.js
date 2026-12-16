@@ -7,7 +7,7 @@ import MapView from "@/components/MapView";
 import PoiModal from "@/components/PoiModal";
 import CatalogItemModal from "@/components/CatalogItemModal";
 import QueuedBar from "@/components/QueuedBar";
-import { Ends, Icon, Modal, Thumb, onActivate } from "@/components/ui";
+import { Ends, Icon, Img, Modal, Thumb, onActivate } from "@/components/ui";
 import { Chips, DURATIONS, EmptyResults, FEATURES, FilterBar, PRICE_OPTS, RATING_OPTS, SearchBox, Select, TagFilter, matchDuration, matchPrice, priceLabel, sortBy } from "@/components/Filters";
 import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
 import { ATTRIBUTES, hasAll, reviewStats } from "@/lib/attributes";
@@ -119,7 +119,7 @@ export default function DestinationDetailPage() {
         {/* Hero */}
         <div className="relative bg-tx text-white">
           {dest.ImageURL ? (
-            <img
+            <Img
               src={dest.ImageURL}
               alt={dest.DestinationName}
               className="w-full h-[240px] md:h-[300px] object-cover opacity-55"
@@ -131,6 +131,7 @@ export default function DestinationDetailPage() {
             />
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/20" />
+          {dest.ImageURL && dest.ImageCredit && <a className="absolute bottom-1.5 right-3 z-10 text-[11px] text-white/80 hover:text-white underline" href={dest.ImageSourceURL || undefined} target="_blank" rel="noopener noreferrer">Photo: {dest.ImageCredit}</a>}
           <div className="absolute inset-0 flex flex-col justify-between p-5 md:p-10 max-w-[1120px] mx-auto">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="flex items-center gap-2 text-xs text-white/85">
@@ -303,7 +304,7 @@ export default function DestinationDetailPage() {
                     >
                       <div className="h-[150px] w-full overflow-hidden">
                         {a.ImageURL || pl?.ImageURL ? (
-                          <img src={a.ImageURL || pl.ImageURL} alt={a.ActivityName} className="h-full w-full object-cover fx-img-zoom" />
+                          <Img src={[a.ImageURL, pl?.ImageURL, dest.ImageURL]} alt={a.ActivityName} icon={a.ActivityType} className="h-full w-full object-cover fx-img-zoom" />
                         ) : (
                           <div className="h-full bg-bg2 grid place-items-center fx-img-zoom">
                             <Icon t={a.ActivityType} size={48} />
@@ -353,7 +354,7 @@ export default function DestinationDetailPage() {
                       className="card-hover overflow-hidden flex flex-col text-left"
                     >
                       {s.ImageURL || pl?.ImageURL ? (
-                        <img src={s.ImageURL || pl.ImageURL} alt={s.AccommodationName} className="h-[150px] w-full object-cover" />
+                        <Img src={[s.ImageURL, pl?.ImageURL, dest.ImageURL]} alt={s.AccommodationName} icon="Stay" className="h-[150px] w-full object-cover" />
                       ) : (
                         <div className="h-[150px] bg-bg2 grid place-items-center">
                           <Icon t="Stay" size={48} />
@@ -393,7 +394,7 @@ export default function DestinationDetailPage() {
                       className="card-hover overflow-hidden flex flex-col text-left"
                     >
                       {m.ImageURL || pl?.ImageURL ? (
-                        <img src={m.ImageURL || pl.ImageURL} alt={m.MealName} className="h-[150px] w-full object-cover" />
+                        <Img src={[m.ImageURL, pl?.ImageURL, dest.ImageURL]} alt={m.MealName} icon="Culinary" className="h-[150px] w-full object-cover" />
                       ) : (
                         <div className="h-[150px] bg-bg2 grid place-items-center">
                           <Icon t="Culinary" size={48} />

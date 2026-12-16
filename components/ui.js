@@ -1,5 +1,6 @@
 "use client";
 import { cloneElement, isValidElement, useEffect, useRef, useState } from "react";
+import { smallerThumb } from "@/lib/images";
 
 export const Logo = ({ size = 48 }) => (
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width={size} height={size} fill="none">
@@ -30,6 +31,9 @@ const ICN = {
   Catalog: "M5 4h14v4H5zM5 10h14v4H5zM5 16h14v4H5z",
   Users: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c.7-3.5 3-5 6-5s5.3 1.5 6 5M17 11a2.5 2.5 0 1 0 0-5M21 19c-.4-2.3-1.7-3.6-3.5-4",
   Audit: "M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6",
+  Traveler: "M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM5 21c.8-4 3.4-6 7-6s6.2 2 7 6M17 3l1.5 1.5L21 2",
+  Reviews: "M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.5 6.7 19.3l1.1-5.9L3.4 9.3l6-.8z",
+  Inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5",
   Settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4",
 };
 export const Icon = ({ t, size = 24, color = "#4d4034" }) => (
@@ -87,9 +91,24 @@ export const Field = ({ label, error, children }) => {
   return <label className="block mt-3.5"><span className="block lab text-tx2 mb-1">{label}</span>{child}{error && <em id={`${id}-err`} role="alert" className="not-italic text-df text-xs block mt-1">{error}</em>}</label>;
 };
 export const Ends = ({ children }) => <div className="flex gap-2 justify-end mt-5 flex-wrap">{children}</div>;
-export const Thumb = ({ src, alt = "", icon = "Map", size = 52 }) => src
-  ? <img src={src} alt={alt} loading="lazy" className="rounded-xl object-cover shrink-0" style={{ width: size, height: size }} />
-  : <div className="rounded-xl bg-bg2 grid place-items-center shrink-0" style={{ width: size, height: size }}><Icon t={icon} /></div>;
+// Photo with a fallback chain: each candidate URL is tried, a Commons thumbnail is retried at 500px,
+// and when nothing loads the icon tile shows instead of a broken image. A shimmer shows while it loads.
+export function Img({ src, alt = "", icon = "Map", className = "", style, iconSize = 28 }) {
+  const list = (Array.isArray(src) ? src : [src]).filter((u) => typeof u === "string" && /^(https:|blob:|data:image\/)/.test(u));
+  const key = list.join("|");
+  const [i, setI] = useState(0), [url, setUrl] = useState(list[0] || null), [ok, setOk] = useState(false);
+  useEffect(() => { setI(0); setUrl(list[0] || null); setOk(false); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!url) return <div className={`${className} bg-bg2 grid place-items-center`} style={style} role="img" aria-label={alt || undefined}><Icon t={icon} size={iconSize} /></div>;
+  const fail = () => {
+    const small = smallerThumb(url, 500);
+    if (small) return setUrl(small);
+    const n = i + 1; setI(n); setUrl(list[n] || null);
+  };
+  return <img src={url} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer" onLoad={() => setOk(true)} onError={fail} className={`${className} ${ok ? "" : "fx-shimmer"}`} style={style} />;
+}
+export const Thumb = ({ src, alt = "", icon = "Map", size = 52 }) => <Img src={src} alt={alt} icon={icon} iconSize={22} className="rounded-xl object-cover shrink-0" style={{ width: size, height: size }} />;
+/** Small credit line for a photo (licence and author are on the linked source page). */
+export const PhotoCredit = ({ credit }) => credit ? <div className="lab text-tx2 mt-1">Photo: {credit.url ? <a className="underline hover:text-tx" href={credit.url} target="_blank" rel="noopener noreferrer">{credit.credit}</a> : credit.credit}</div> : null;
 
 // Keyboard support for clickable cards (role="button"): Enter and Space both activate, Space doesn't scroll.
 export const onActivate = (fn) => (e) => {

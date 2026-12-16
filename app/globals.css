@@ -105,6 +105,44 @@
     pointer-events: none;
   }
 
+
+  /* Image skeleton: a soft moving sheen while a photo loads (pattern seen on freefrontend's skeleton loaders) */
+  .fx-shimmer {
+    background: linear-gradient(100deg, #efe9e1 30%, #f8f4ef 50%, #efe9e1 70%);
+    background-size: 220% 100%;
+    animation: fxShimmer 1.4s linear infinite;
+    color: transparent;
+  }
+
+  /* Gradient border card, used for highlighted summaries (KPI tiles, "day done" sheet) */
+  .fx-gradient-border {
+    border: 1px solid transparent;
+    background: linear-gradient(#fff, #fff) padding-box, linear-gradient(135deg, #e8592a, #f59e0b 45%, #3d6473) border-box;
+  }
+
+  /* Star rating: radio inputs styled as stars, keyboard friendly, fills up to the hovered star */
+  .fx-stars { display: inline-flex; flex-direction: row-reverse; gap: 4px; }
+  .fx-stars input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .fx-stars label { cursor: pointer; font-size: 30px; line-height: 1; color: #d9cfc3; transition: color .15s, transform .15s; }
+  .fx-stars label:hover, .fx-stars label:hover ~ label, .fx-stars input:checked ~ label { color: #f59e0b; }
+  .fx-stars label:hover { transform: scale(1.12); }
+  .fx-stars input:focus-visible + label { outline: 2px solid #3d6473; outline-offset: 2px; border-radius: 4px; }
+
+  /* Bottom sheet prompt (rating pop-ups): slides up from the bottom on phones, centred card on wide screens */
+  .fx-sheet { animation: fxSheetUp .32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* Small pill tabs with a sliding look */
+  .fx-seg { @apply inline-flex p-1 rounded-full bg-card border border-bd gap-1 flex-wrap; }
+  .fx-seg > button { @apply px-3.5 h-8 rounded-full text-sm font-semibold text-tx2 transition-colors; }
+  .fx-seg > button[aria-selected="true"] { @apply bg-tx text-white; }
+
+  /* Chart tooltip */
+  .fx-tip { @apply absolute pointer-events-none z-20 bg-tx text-white text-xs rounded-lg px-2.5 py-1.5 shadow-lg whitespace-nowrap; transform: translate(-50%, calc(-100% - 8px)); }
+
+  /* Timeline rail for the trip day view */
+  .fx-rail { position: relative; padding-left: 18px; }
+  .fx-rail::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: repeating-linear-gradient(#d9cfc3 0 6px, transparent 6px 11px); }
+
   .input { @apply w-full h-12 rounded-xl border border-fd px-3.5 bg-white outline-none transition-colors focus:border-tx focus-visible:ring-2 focus-visible:ring-br focus-visible:ring-offset-1; }
   .badge { @apply inline-block px-2.5 py-[3px] rounded-full text-[11px] leading-4 font-medium tracking-[.5px]; }
   .note { @apply bg-bg2 rounded-xl px-3.5 py-2.5 my-3 text-tx2; }
@@ -131,13 +169,18 @@
   100% { background-position: -200% 0; }
 }
 
+@keyframes fxSheetUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @keyframes fxFloat {
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(-20px, 16px) scale(1.06); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fx-frame-enter, .fx-modal-pop, .fx-progress, .fx-hero-glow::before {
+  .fx-frame-enter, .fx-modal-pop, .fx-progress, .fx-hero-glow::before, .fx-shimmer, .fx-sheet {
     animation: none !important;
   }
   .card-hover, .fx-img-zoom, .btn-p::after {

@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Ends, Modal } from "@/components/ui";
+import { Ends, Img, Modal, PhotoCredit } from "@/components/ui";
+import { creditFor } from "@/lib/images";
 import { useApp } from "@/components/Providers";
 import { activeActivities, destinationOf } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
@@ -25,7 +26,7 @@ export default function DestinationModal({ d, onClose }) {
           <div className="lab text-tx2">{[d.City, d.Region, d.Country].filter(Boolean).join(" · ")}</div>
         </div>
         {d.ImageURL && (
-          <img src={d.ImageURL} alt={d.DestinationName} className="w-full h-[220px] object-cover rounded-2xl mt-3" />
+          <><Img src={d.ImageURL} alt={d.DestinationName} icon="Nature" className="w-full h-[220px] object-cover rounded-2xl mt-3" /><PhotoCredit credit={creditFor(null, d, null)} /></>
         )}
         <p className="mt-3 text-tx leading-relaxed">
           {cleanDescription(d) || "Explore curated activities, stays, and dining in this destination."}

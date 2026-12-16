@@ -6,7 +6,7 @@ import Shell from "@/components/Shell";
 import MapView from "@/components/MapView";
 import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
 import LodgingModal from "@/components/LodgingModal";
-import TransportGuide from "@/components/TransportGuide";
+import RatePrompt, { markPrompted, saveReview, wasPrompted } from "@/components/RatePrompt";
 import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
 import { describePreferences, tripPreferences } from "@/lib/preferences";
 import { Ends, Field, Icon, Modal, Thumb } from "@/components/ui";
@@ -14,6 +14,7 @@ import { Chips, EmptyResults, PRICE_OPTS, SearchBox, Select, matchPrice } from "
 import { Tip } from "@/components/Guide";
 import { useApp } from "@/components/Providers";
 import { BD, DIETARY_OPTIONS, FEEDBACK_SCOPES } from "@/lib/consts";
+import { canReview, myReview } from "@/lib/attributes";
 import { insert, now } from "@/lib/db";
 import { addActivity, activeActivities, catalog, recalc, regenerateDay, dateRange, fD, fDate, fT, place, removeItem, retimeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
 import { advanceItemStatus, canReviewItem, isDayResolved } from "@/lib/monitoring";
@@ -36,6 +37,17 @@ export default function StudioPage() {
   const tdy = new Date().toISOString().slice(0, 10);
   const [mode, setMode] = useState(() => (locked || (v && v.it.StartDate <= tdy) ? "Track" : "Plan"));
   const [show, setShow] = useState("All");
+  const [prompt, setPrompt] = useState(null);
+  // Which day (if any) just finished: every stop done, skipped or cancelled. Worked out before the
+  // early return below so the pop-up hook always runs in the same order.
+  const curDay = v?.days?.[Math.min(day, (v?.days?.length || 1) - 1)];
+  const doneDate = curDay && curDay.stops.length && isDayResolved(curDay.stops.map((s) => s.item)) ? curDay.date : null;
+  const dayRated = !!doneDate && (db.itinerary_feedback || []).some((f) => f.ItineraryID === itId && f.TripDate === doneDate && f.FeedbackScope === "EndOfDay");
+  useEffect(() => {
+    if (mode !== "Track" || !doneDate || dayRated || prompt || wasPrompted(`${itId}:day:${doneDate}`)) return;
+    const t = setTimeout(() => setPrompt((p) => p || { k: "day" }), 600);
+    return () => clearTimeout(t);
+  }, [mode, doneDate, dayRated, prompt, itId]);
   useEffect(() => {
     const h = (e) => {
       if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || m || e.metaKey || e.ctrlKey) return;
@@ -70,6 +82,24 @@ export default function StudioPage() {
   const doStatus = (itemId, nextStatus, reason = null) => {
     const res = commit((d) => advanceItemStatus(d.itinerary_item.filter((i) => i.ItineraryID === itId && i.ItemDate === D.date && (i.ActivityID || i.MealID)), itemId, nextStatus, reason));
     toast(res?.ok ? `Marked ${nextStatus}` : res?.error || "Cannot update status");
+    return !!res?.ok;
+  };
+  // Done on a stop asks right away how it was (once per stop), if the traveler can review it.
+  const doDone = (s) => {
+    if (!doStatus(s.item.ItineraryItemID, "Completed")) return;
+    const id = s.kind === "meal" ? s.row.MealID : s.row.ActivityID, key = `${itId}:stop:${s.item.ItineraryItemID}`;
+    if (id && !myReview(db, A.user.UserID, s.kind, id) && canReview(db, A.user.UserID, s.kind, id) && !wasPrompted(key)) setPrompt({ k: "stop", kind: s.kind, id, name: s.name, key });
+  };
+  const closePrompt = (key) => { if (key) markPrompted(key); setPrompt(null); };
+  const allDone = v.days.every((x) => !x.stops.length || isDayResolved(x.stops.map((s) => s.item)));
+  const stayId = D.stay?.row?.AccommodationID;
+  const rateStay = stayId && !myReview(db, A.user.UserID, "lodging", stayId) && canReview(db, A.user.UserID, "lodging", stayId);
+  const sendDayRatings = (vals, note) => {
+    if (vals.day) submitFeedbackDb({ FeedbackScope: "EndOfDay", FeedbackCategory: "TripExperience", Rating: vals.day, Message: note, TargetType: null, TargetID: null, IsSafetyIssue: false });
+    if (vals.trip) submitFeedbackDb({ FeedbackScope: "GeneralTrip", FeedbackCategory: "TripExperience", Rating: vals.trip, Message: vals.day ? "" : note, TargetType: null, TargetID: null, IsSafetyIssue: false });
+    if (vals.stay) commit((d) => saveReview(d, A.user, "lodging", stayId, vals.stay, null, itId));
+    closePrompt(`${itId}:day:${D.date}`);
+    toast("Thanks, your rating is saved.");
   };
   const submitFeedbackDb = (fb) => {
     const res = commit((d) => {
@@ -111,6 +141,7 @@ export default function StudioPage() {
               {!booked && <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>}
               <MoreMenu items={[
                 [busy ? "Checking availability…" : "Check availability", refresh, busy],
+                ["Getting around", () => r.push(`/trips/${itId}/getting-around?day=${day}`)],
                 ["Trip preferences", () => setM({ k: "prefs" })],
                 ["Group travelers", () => setM({ k: "grp" })],
                 ["Export PDF", () => setM({ k: "exp" })],
@@ -122,7 +153,7 @@ export default function StudioPage() {
             <div role="tablist" aria-label="View" className="inline-flex p-1 rounded-full bg-card border border-bd">
               {[["Plan", "Plan itinerary"], ["Track", "On the trip"]].map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`px-4 h-9 rounded-full font-semibold transition-colors ${mode === k ? "bg-tx text-white" : "text-tx2 hover:text-tx"}`}>{l}</button>)}
             </div>
-            {mode === "Track" && D.stops.length > 0 && <span className="lab text-tx2">{doneCount} of {D.stops.length} done today</span>}
+            {mode === "Track" && D.stops.length > 0 && <span className="flex items-center gap-2 flex-wrap"><span className="lab text-tx2">{doneCount} of {D.stops.length} done</span>{dayResolved && !dayRated && <button className="btn-sm" onClick={() => setPrompt({ k: "day" })}>★ Rate Day {day + 1}</button>}{dayResolved && dayRated && <span className="badge bg-ev text-ok">Day rated</span>}</span>}
           </div>
           {mode === "Plan" && !booked && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
           {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
@@ -150,7 +181,7 @@ export default function StudioPage() {
                           {mode === "Track" && !finished && (
                             <>
                               <button className="text-tx2 text-xs hover:text-tx px-1" onClick={() => setM({ k: "skip", item: s.item, name: s.name })}>Skip</button>
-                              {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doStatus(s.item.ItineraryItemID, "Completed")}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
+                              {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doDone(s)}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
                             </>
                           )}
                           {mode === "Plan" && !booked && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" aria-label={`Remove ${s.name}`} onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
@@ -169,11 +200,11 @@ export default function StudioPage() {
             {mode === "Plan" && !booked && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
           </div>}
           {mode === "Plan" && !booked && <div className="flex gap-2 flex-wrap max-w-[660px]"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="text-tx2 text-xs font-medium hover:text-tx px-2" onClick={doRegenDay}>↻ Rebuild this day</button></div>}
-          {D.legs.length > 0 && <details className="max-w-[660px] group">
-            <summary className="cursor-pointer list-none flex items-center justify-between bg-white rounded-2xl px-4 py-3 font-semibold">How to get around today <span className="text-tx2 text-xs font-normal group-open:hidden">Show ▾</span><span className="text-tx2 text-xs font-normal hidden group-open:inline">Hide ▴</span></summary>
-            <div className="mt-2"><TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} /></div>
-          </details>}
-          {mode === "Track" && dayResolved && <div className="note flex justify-between items-center gap-3 flex-wrap"><span>That's Day {day + 1} done. How was it?</span><button className="btn-sm" onClick={() => setM({ k: "fb", scope: "EndOfDay" })}>Rate my day</button></div>}
+          {D.stops.length > 0 && <Link href={`/trips/${itId}/getting-around?day=${day}`} className="max-w-[660px] card-hover flex items-center gap-3 px-4 py-3">
+            <span className="w-10 h-10 rounded-xl grid place-items-center bg-bg2 shrink-0"><Icon t="Map" size={20} /></span>
+            <span className="flex-1 min-w-0"><b className="block">Getting around</b><span className="lab text-tx2 block truncate">{D.legs.length ? `${D.legs.length} ride${D.legs.length > 1 ? "s" : ""} today by ${(D.legs.find((g) => !g.boat)?.mode || "local transport").toLowerCase()} · ${fmt(D.legs.reduce((n, g) => n + (g.cost || 0), 0))}` : "No rides needed today"} · bus, boat and fare options</span></span>
+            <span className="text-tx2" aria-hidden="true">→</span>
+          </Link>}
           {!D.stops.length && <div className="note">This day is empty.{!booked && <> <button className="text-br font-medium hover:underline" onClick={() => { setMode("Plan"); setM({ k: "add" }); }}>Add an activity</button></>}</div>}
           {mode === "Track" && D.stops.length > 0 && show !== "All" && !D.stops.some((s) => matchShow(s.item.ItemStatus)) && <div className="note">Nothing in “{show === "Todo" ? "To do" : show}” for Day {day + 1}. <button className="text-br font-medium hover:underline" onClick={() => setShow("All")}>Show all</button></div>}
           {booked && mode === "Plan" && <div className="note">This trip is booked, so it can't be edited.</div>}
@@ -213,6 +244,16 @@ export default function StudioPage() {
         <PlaceExtras kind={m.kind} item={m.row} place={m.pl} />
         <Ends><button className="btn" onClick={close}>Close</button></Ends>
       </Modal>}
+      {prompt?.k === "stop" && <RatePrompt title={`How was ${prompt.name}?`} subtitle="Your rating helps other travelers and shows on the listing." items={[{ key: "r", label: prompt.name }]} noteLabel="Short review (optional)"
+        onLater={() => closePrompt(prompt.key)}
+        onSubmit={(vals, note) => { commit((d) => saveReview(d, A.user, prompt.kind, prompt.id, vals.r, note, itId)); closePrompt(prompt.key); toast("Thanks, your review is posted."); }} />}
+      {prompt?.k === "day" && <RatePrompt
+        title={allDone && isLast ? "That's the end of your trip" : `That's Day ${day + 1} done`}
+        subtitle={allDone && isLast ? "How did it go? Rate the last day and the trip as a whole." : `${doneCount} of ${D.stops.length} stops done. How was it?`}
+        items={[{ key: "day", label: `Day ${day + 1}` }, ...(allDone && isLast ? [{ key: "trip", label: "The whole trip" }] : []), ...(rateStay ? [{ key: "stay", label: `Your stay: ${D.stay.row.AccommodationName}` }] : [])]}
+        onLater={() => closePrompt(`${itId}:day:${D.date}`)}
+        onMore={() => { closePrompt(`${itId}:day:${D.date}`); setM({ k: "fb", scope: "EndOfDay" }); }}
+        onSubmit={sendDayRatings} />}
       {m?.k === "prefs" && <Modal onClose={close}>
         <h2 className="text-[22px] font-semibold">Preferences for this trip</h2>
         <p className="text-tx2">{it.PlanningMode === "Manual" ? "You planned this trip yourself. New stops you add use these preferences." : it.PreferenceSource === "Trip" ? "Built from the answers you gave for this trip." : "Built from your saved preferences."}{(db.trip_day_preference || []).some((x) => x.ItineraryID === itId && x.TripDate === D.date) ? ` Day ${day + 1} has its own answers.` : ""}</p>
