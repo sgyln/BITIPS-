@@ -1,0 +1,910 @@
+{
+  "metadata": {
+    "dataset": "BITIPS master dataset, reviewed",
+    "reviewed_on": "2026-12-16",
+    "currency": "PHP",
+    "official_region": "Negros Island Region (NIR)",
+    "budget_allocation_ratios": {
+      "lodging": 0.4,
+      "meals": 0.25,
+      "activities": 0.2,
+      "transport": 0.1,
+      "other": 0.05
+    },
+    "notes": [
+      "Region holds the planner's cluster name; every destination is in the Negros Island Region (NIR).",
+      "VerificationStatus 'Verified' means a source was checked on the review date; 'Pending' means the value is from the dataset and still needs checking.",
+      "IDs from the original file are kept as dataset_id for reference only; the database matches by name and location.",
+      "Images were dropped: the image files could not be found and several were reused for unrelated places."
+    ]
+  },
+  "destinations": [
+    {
+      "dataset_id": 1,
+      "DestinationName": "Bacolod City",
+      "Province": "Negros Occidental",
+      "City": "Bacolod City",
+      "SpecificLocation": "City Center",
+      "Description": "Capital of Negros Occidental, known for chicken inasal, the MassKara Festival and its historic plazas.",
+      "Latitude": 10.6713,
+      "Longitude": 122.9511,
+      "Status": "Active",
+      "Accessibility": "Road",
+      "LinkURL": "https://bacolodcity.gov.ph/",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Region kept as 'Bacolod Metro' (planner cluster), not 'Negros Island Region (NIR)'."
+      ]
+    },
+    {
+      "dataset_id": 22,
+      "DestinationName": "Silay City",
+      "Province": "Negros Occidental",
+      "City": "Silay City",
+      "SpecificLocation": "Poblacion",
+      "Description": "Heritage city of Negros Occidental with preserved ancestral houses.",
+      "Latitude": 10.7997,
+      "Longitude": 122.9739,
+      "Status": "Active",
+      "Accessibility": "Road",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Renamed from 'Silay Heritage District' to 'Silay City' to match the dataset (it is a city)."
+      ]
+    },
+    {
+      "dataset_id": 30,
+      "DestinationName": "Mambukal Mountain Resort",
+      "Province": "Negros Occidental",
+      "City": "Murcia",
+      "SpecificLocation": "Brgy. Minoyan",
+      "Description": "Provincial mountain resort in Brgy. Minoyan, Murcia, with seven waterfalls, sulfur hot springs and forest trails.",
+      "Status": "Active",
+      "Accessibility": "Road",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Kept the official name 'Mambukal Mountain Resort'; the dataset's 'Resort & Wildlife Sanctuary' is a description.",
+        "Kept existing coordinates (same as the dataset's destination row)."
+      ]
+    },
+    {
+      "dataset_id": 10,
+      "DestinationName": "Lakawon Island",
+      "DestinationKind": "Destination",
+      "Country": "Philippines",
+      "Region": "Northern Negros",
+      "Province": "Negros Occidental",
+      "City": "Cadiz City",
+      "SpecificLocation": "Brgy. Cadiz Viejo",
+      "Description": "White-sand island off Brgy. Cadiz Viejo, Cadiz City, reached by a short pumpboat ride.",
+      "Latitude": 11.0425,
+      "Longitude": 123.20111,
+      "Status": "Limited",
+      "Accessibility": "Boat",
+      "IsSynthetic": false,
+      "RecordOrigin": "Verified",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "Wikipedia: Lakawon"
+      ],
+      "review_notes": [
+        "New destination. The dataset used ID 10, which is already 'Lakawon Island Jetty' (a place under Bacolod); the jetty is moved under this destination.",
+        "Coordinates taken from Wikipedia (11.0425, 123.2011); the dataset's 11.048, 123.225 are the jetty's.",
+        "Status 'Map-Browse Only' is stored as 'Limited' (map browsing only)."
+      ]
+    },
+    {
+      "dataset_id": 40,
+      "Province": "Negros Occidental",
+      "City": "Sipalay City",
+      "SpecificLocation": "Poblacion",
+      "Description": "Coastal diving and beach hub in southern Negros Occidental.",
+      "Status": "Limited",
+      "Accessibility": "Road",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Dataset marks Sipalay map-browse only, so Status changes from Active to Limited. One existing validated trip is planned for Sipalay."
+      ]
+    },
+    {
+      "dataset_id": 56,
+      "Province": "Negros Oriental",
+      "City": "Dumaguete City",
+      "SpecificLocation": "Rizal Boulevard",
+      "Description": "Capital of Negros Oriental, known for Rizal Boulevard, Silliman University and sans rival.",
+      "Status": "Limited",
+      "Accessibility": "Road",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Province corrected from Negros Occidental to Negros Oriental.",
+        "Dataset ID 56 matched to the existing Dumaguete row by name."
+      ]
+    }
+  ],
+  "places": [
+    {
+      "name": "Bacolod Art District",
+      "destination": "Bacolod City",
+      "new": false,
+      "Latitude": 10.6921,
+      "Longitude": 122.9618,
+      "SpecificLocation": "Lacson St, Mandalagan",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Moved to the dataset's coordinates in Mandalagan; the old point (10.669, 122.956) was about 2.5 km south, near downtown."
+      ]
+    },
+    {
+      "name": "Manokan Country",
+      "destination": "Bacolod City",
+      "new": false,
+      "Latitude": 10.6725,
+      "Longitude": 122.9421,
+      "SpecificLocation": "Temporary site at SM City Bacolod parking area",
+      "Description": "Row of chicken inasal stalls. The old Reclamation Area site was cleared in 2025 and the stalls moved to a temporary site by SM City Bacolod.",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "Manila Bulletin, Jan 30 2025 (Manokan Country temporary site)"
+      ],
+      "review_notes": [
+        "Location updated: the original Manokan Country was demolished in early 2025."
+      ]
+    },
+    {
+      "name": "Lakawon Island Jetty",
+      "destination": "Lakawon Island",
+      "new": false,
+      "Region": "Northern Negros",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Moved from Bacolod City to the new Lakawon Island destination; Region changed from Bacolod Metro to Northern Negros. Its coordinates were not checked."
+      ]
+    },
+    {
+      "name": "Circle Inn Hotel & Suites",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Lopez Jaena St cor. Malaspina St",
+      "Latitude": 10.6741,
+      "Longitude": 122.9612,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "Go Hotels Bacolod",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Lacson St, Mandalagan",
+      "Latitude": 10.692,
+      "Longitude": 122.959,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "L'Fisher Hotel Bacolod",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "14th St cor. Lacson St",
+      "Latitude": 10.6849,
+      "Longitude": 122.9565,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "Park Inn by Radisson Bacolod",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "SM City Bacolod complex, Reclamation Area",
+      "Latitude": 10.6716,
+      "Longitude": 122.9428,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "Seda Capitol Central",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Capitol Central, near the Provincial Capitol",
+      "Latitude": 10.6771,
+      "Longitude": 122.9508,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "Sharyn's Cansi House",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Narra Ave, Capitol Shopping Center",
+      "Latitude": 10.6682,
+      "Longitude": 122.9531,
+      "VerificationStatus": "Pending",
+      "sources": [
+        "Experience Negros: Sharyn's Cansi House"
+      ],
+      "review_notes": []
+    },
+    {
+      "name": "Calea Pastries & Coffee",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Lacson St",
+      "Latitude": 10.6845,
+      "Longitude": 122.9562,
+      "Description": "Cake and coffee house on Lacson St. Listed as a place to visit, not a planned meal.",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "BongBong's Pasalubong Center",
+      "destination": "Bacolod City",
+      "new": true,
+      "SpecificLocation": "Bacolod City",
+      "Latitude": 10.6748,
+      "Longitude": 122.9482,
+      "Description": "Pasalubong shop for piaya, napoleones and barquillos. Budget about ₱250 a visit.",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "El Ideal Bakery",
+      "destination": "Silay City",
+      "new": true,
+      "SpecificLocation": "Rizal St, Poblacion",
+      "Latitude": 10.7998,
+      "Longitude": 122.9756,
+      "Description": "Historic Silay bakery known for guapple pie and lumpia ubod.",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "name": "Lakawon Island Resort",
+      "destination": "Lakawon Island",
+      "new": true,
+      "SpecificLocation": "Lakawon Island",
+      "Latitude": 11.0472,
+      "Longitude": 123.1997,
+      "Accessibility": "Boat",
+      "VerificationStatus": "Pending",
+      "sources": [
+        "Lakwatsero Lakawon guide (Jun 2025)"
+      ],
+      "review_notes": []
+    },
+    {
+      "name": "Hotel Essencia Dumaguete",
+      "destination": "Dumaguete City",
+      "new": true,
+      "SpecificLocation": "Real St cor. San Juan St",
+      "Latitude": 9.3068,
+      "Longitude": 123.3054,
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "The dataset gave Dumaguete's city-centre coordinates for this hotel, so its map pin is approximate."
+      ]
+    }
+  ],
+  "activities": [
+    {
+      "dataset_id": 1,
+      "place": "San Sebastian Cathedral",
+      "ActivityName": "San Sebastian Cathedral",
+      "ActivityType": "Heritage",
+      "Description": "Historic coral-stone cathedral in downtown Bacolod. Open Mon-Sat 6:00-19:00, Sun 5:00-20:30.",
+      "Duration": 60,
+      "ActivityCost": 0,
+      "PricingUnit": "Free",
+      "PricingBasis": "Free",
+      "OpeningTime": "06:00",
+      "ClosingTime": "19:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Admin-Maintained",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Closing time corrected from 18:00 to 19:00 (Sunday hours are 5:00-20:30)."
+      ]
+    },
+    {
+      "dataset_id": 2,
+      "place": "Bacolod Public Plaza",
+      "ActivityName": "Bacolod Public Plaza",
+      "ActivityType": "Heritage",
+      "Description": "Historic public plaza and bandstand in downtown Bacolod.",
+      "Duration": 45,
+      "ActivityCost": 0,
+      "PricingUnit": "Free",
+      "PricingBasis": "Free",
+      "OpeningTime": "05:00",
+      "ClosingTime": "22:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Added as its own free activity. The existing ₱200 'Old Town Walking Tour' at the plaza is a different, paid activity and is left as it is."
+      ]
+    },
+    {
+      "dataset_id": 3,
+      "place": "The Negros Museum",
+      "ActivityName": "The Negros Museum",
+      "ActivityType": "Heritage",
+      "Description": "Negrense art, culture and history exhibits. Open Mon-Sat 8:30-16:30.",
+      "Duration": 90,
+      "ActivityCost": 150,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "08:30",
+      "ClosingTime": "16:30",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Admin-Maintained",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Adult ticket corrected from ₱100 to ₱150; hours corrected from 9:00-17:00 to 8:30-16:30, Mon-Sat."
+      ]
+    },
+    {
+      "dataset_id": 4,
+      "place": "Bacolod Art District",
+      "ActivityName": "Bacolod Art District (Orange Project)",
+      "ActivityType": "Heritage",
+      "Description": "Contemporary art galleries, murals and creative spaces in Mandalagan.",
+      "Duration": 75,
+      "ActivityCost": 0,
+      "PricingUnit": "Free",
+      "PricingBasis": "Free",
+      "OpeningTime": "10:00",
+      "ClosingTime": "18:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Price changed from ₱80 to free walk-in, per the dataset; not confirmed."
+      ]
+    },
+    {
+      "dataset_id": 5,
+      "place": "Capitol Park and Lagoon",
+      "ActivityName": "Capitol Park and Lagoon",
+      "ActivityType": "Nature",
+      "Description": "Free walk around the provincial capitol park and lagoon.",
+      "Duration": 60,
+      "ActivityCost": 0,
+      "PricingUnit": "Free",
+      "PricingBasis": "Free",
+      "OpeningTime": "05:30",
+      "ClosingTime": "21:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 6,
+      "place": "The Ruins",
+      "ActivityName": "The Ruins (Talisay)",
+      "ActivityType": "Heritage",
+      "Description": "Ruins of a sugar baron's mansion in Talisay, best before sunset. ₱150 adults, ₱100 seniors and PWD, ₱80 students.",
+      "Duration": 90,
+      "ActivityCost": 150,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "09:00",
+      "ClosingTime": "20:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Admin-Maintained",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Opening time corrected from 8:00 to 9:00."
+      ]
+    },
+    {
+      "dataset_id": 7,
+      "place": "Campuestohan Highland Resort",
+      "ActivityName": "Campuestohan Highland Resort Day Pass",
+      "ActivityType": "Nature",
+      "Description": "Highland resort in Talisay with views, gardens and rides (rides cost extra).",
+      "Duration": 180,
+      "ActivityCost": 250,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "07:00",
+      "ClosingTime": "18:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Kept under Bacolod City (it is in Talisay, next to Bacolod). The dataset filed it under Mambukal.",
+        "₱250 is unconfirmed: a 2025 guide lists a ₱20 gate fee with rides extra."
+      ]
+    },
+    {
+      "dataset_id": 8,
+      "place": "Lakawon Island Jetty",
+      "ActivityName": "Lakawon Island Day Tour",
+      "ActivityType": "Coastal",
+      "Description": "Day tour from Cadiz Viejo: terminal fee, island entrance, round-trip boat and a shared cottage. Last boat to the island is about 3 PM.",
+      "Duration": 300,
+      "ActivityCost": 750,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "07:00",
+      "ClosingTime": "17:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Admin-Maintained",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Price corrected from ₱1,200 (dataset) and ₱1,800 (live) to ₱750 for adults (children 5-12 ₱620, seniors ₱600)."
+      ]
+    },
+    {
+      "dataset_id": 11,
+      "place": "Balay Negrense",
+      "ActivityName": "Balay Negrense Museum",
+      "ActivityType": "Heritage",
+      "Description": "Ancestral house museum of a 19th-century sugar baron in Silay. Closed for renovation; check before visiting.",
+      "Duration": 60,
+      "ActivityCost": 100,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "09:00",
+      "ClosingTime": "17:00",
+      "AvailabilityStatus": "Unavailable",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Marked Unavailable: the museum is closed for renovation until further notice. The planner will not pick it for new trips."
+      ]
+    },
+    {
+      "dataset_id": 15,
+      "place": "Seven Falls Trail",
+      "ActivityName": "Mambukal Seven Falls & Sulfur Hot Springs",
+      "ActivityType": "Nature",
+      "Description": "Waterfall trail and sulfur hot springs at Mambukal. Entrance ₱140 for adults (includes ₱20 environmental fee), ₱80 for children 11 and under; the Japanese Ofuro bath is ₱100 extra.",
+      "Duration": 180,
+      "ActivityCost": 140,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "07:00",
+      "ClosingTime": "17:00",
+      "AvailabilityStatus": "Limited",
+      "DataStatus": "Admin-Maintained",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "The Poor Traveler Bacolod guide (updated Dec 2026)"
+      ],
+      "review_notes": [
+        "Price corrected from ₱150 (dataset) and ₱600 (live) to the ₱140 adult entrance.",
+        "The separate 'Hot Springs Soak' (₱120) still exists, so a trip could count the hot springs twice."
+      ]
+    },
+    {
+      "dataset_id": 19,
+      "place": "Sugar Beach Sipalay",
+      "ActivityName": "Sugar Beach Swimming & Kayaking",
+      "ActivityType": "Coastal",
+      "Description": "Beach day and kayaking at Sugar Beach, Sipalay.",
+      "Duration": 240,
+      "ActivityCost": 400,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person",
+      "OpeningTime": "07:00",
+      "ClosingTime": "17:00",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Price was empty; set to the dataset's ₱400, not confirmed."
+      ]
+    }
+  ],
+  "lodging": [
+    {
+      "dataset_id": 1,
+      "place": "Circle Inn Hotel & Suites",
+      "AccommodationName": "Circle Inn Hotel & Suites",
+      "AccommodationType": "Hotel",
+      "Address": "Lopez Jaena St cor. Malaspina St, Bacolod City",
+      "PricePerNight": 1500,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 2,
+      "place": "Go Hotels Bacolod",
+      "AccommodationName": "Go Hotels Bacolod",
+      "AccommodationType": "Budget Inn",
+      "Address": "Lacson St, Brgy. Mandalagan, Bacolod City",
+      "PricePerNight": 1150,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [
+        "Hotel listings on booking sites (Dec 2026)"
+      ],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 3,
+      "place": "L'Fisher Hotel Bacolod",
+      "AccommodationName": "L'Fisher Hotel Bacolod",
+      "AccommodationType": "Hotel",
+      "Address": "14th St cor. Lacson St, Bacolod City",
+      "PricePerNight": 2800,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 4,
+      "place": "Park Inn by Radisson Bacolod",
+      "AccommodationName": "Park Inn by Radisson Bacolod",
+      "AccommodationType": "Hotel",
+      "Address": "SM City Bacolod complex, Reclamation Area, Bacolod City",
+      "PricePerNight": 3600,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "The app hid any stay with 'Park' in its name as 'not lodging'; that check is fixed in this change."
+      ]
+    },
+    {
+      "dataset_id": 5,
+      "place": "Seda Capitol Central",
+      "AccommodationName": "Seda Capitol Central",
+      "AccommodationType": "Hotel",
+      "Address": "Capitol Central, Bacolod City",
+      "PricePerNight": 4200,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Street address left general; the dataset's 'Lacson St cor. North Capitol Rd' could not be confirmed."
+      ]
+    },
+    {
+      "dataset_id": 8,
+      "place": "Mambukal Cabin",
+      "AccommodationName": "Mambukal Mountain Resort Cabin",
+      "AccommodationType": "Budget Inn",
+      "Address": "Mambukal Resort, Brgy. Minoyan, Murcia",
+      "PricePerNight": 900,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 9,
+      "place": "Mambukal Family Villa",
+      "AccommodationName": "Mambukal Mountain Resort Villa",
+      "AccommodationType": "Resort",
+      "Address": "Mambukal Resort, Brgy. Minoyan, Murcia",
+      "PricePerNight": 3000,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 4,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Price changed from ₱3,900 to the dataset's ₱3,000 for up to 4 guests; not confirmed."
+      ]
+    },
+    {
+      "dataset_id": 10,
+      "place": "Lakawon Island Resort",
+      "AccommodationName": "Lakawon Island Resort Cottage",
+      "AccommodationType": "Resort",
+      "Address": "Lakawon Island, Brgy. Cadiz Viejo, Cadiz City",
+      "PricePerNight": 3500,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 4,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [
+        "Lakwatsero Lakawon guide (Jun 2025)"
+      ],
+      "review_notes": [
+        "Dataset said ₱4,400 for 2 guests including passes. A 2025 guide lists air-con cottages from ₱3,500 and fan cottages from ₱2,500, each for up to 4 guests; ₱3,500 for 4 is used."
+      ]
+    },
+    {
+      "dataset_id": 12,
+      "place": "Hotel Essencia Dumaguete",
+      "AccommodationName": "Hotel Essencia Dumaguete",
+      "AccommodationType": "Hotel",
+      "Address": "Real St cor. San Juan St, Dumaguete City",
+      "PricePerNight": 2200,
+      "PricingUnit": "PerRoomPerNight",
+      "UnitCapacity": 2,
+      "PricingBasis": "Per Room Per Night",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [
+        "Hotel listings on booking sites (Dec 2026)"
+      ],
+      "review_notes": []
+    }
+  ],
+  "food": [
+    {
+      "dataset_id": 1,
+      "place": "Manokan Country",
+      "MealName": "Aida's Chicken Inasal (Manokan Country)",
+      "MealType": "Dinner",
+      "Cuisine": "Local Cuisine",
+      "Description": "Bacolod grilled chicken inasal with garlic rice and a drink.",
+      "Price": 220,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person Per Meal",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VeganOptions": false,
+      "VegetarianOptions": false,
+      "IsFullyVegan": false,
+      "HalalVerified": false,
+      "SeafoodOptions": false,
+      "VerificationStatus": "Pending",
+      "review_notes": [
+        "MealType 'Lunch / Dinner' stored as Dinner (the planner only schedules Breakfast and Dinner).",
+        "Price changed from ₱260 to ₱220 per the dataset; not confirmed."
+      ]
+    },
+    {
+      "dataset_id": 3,
+      "place": "Sharyn's Cansi House",
+      "MealName": "Sharyn's Cansi House",
+      "MealType": "Dinner",
+      "Cuisine": "Local Cuisine",
+      "Description": "Bacolod beef shank and bone-marrow soup (cansi). One bowl is usually enough for two.",
+      "Price": 350,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person Per Meal",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VeganOptions": false,
+      "VegetarianOptions": false,
+      "IsFullyVegan": false,
+      "HalalVerified": false,
+      "SeafoodOptions": false,
+      "VerificationStatus": "Pending",
+      "review_notes": [
+        "Address confirmed as Narra Ave, Capitol Shopping Center; price and hours not confirmed."
+      ]
+    },
+    {
+      "dataset_id": 4,
+      "place": "El Ideal Bakery",
+      "MealName": "El Ideal Bakery (Silay)",
+      "MealType": "Breakfast",
+      "Cuisine": "Café",
+      "Description": "Guapple pie, lumpia ubod and coffee at a historic Silay bakery.",
+      "Price": 180,
+      "PricingUnit": "PerPerson",
+      "PricingBasis": "Per Person Per Meal",
+      "AvailabilityStatus": "Available",
+      "DataStatus": "Estimated",
+      "VeganOptions": false,
+      "VegetarianOptions": true,
+      "IsFullyVegan": false,
+      "HalalVerified": false,
+      "SeafoodOptions": false,
+      "VerificationStatus": "Pending",
+      "review_notes": [
+        "'Breakfast / Snacks' stored as Breakfast; 'Café & Bakery' stored as Café.",
+        "Vegan option not loaded: the dataset said yes, but nothing confirms it."
+      ]
+    },
+    {
+      "dataset_id": 5,
+      "place": "Mambukal Resort Canteen",
+      "Price": 200,
+      "Description": "Filipino rice meals at the Mambukal resort eatery.",
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "review_notes": [
+        "Dataset's 'Mambukal Pavilion Native Eatery' matched to the existing resort canteen breakfast (₱150 to ₱200). The eatery's name could not be confirmed."
+      ]
+    }
+  ],
+  "transport_routes": [
+    {
+      "dataset_id": 1,
+      "filed_under": "Bacolod City",
+      "TransportType": "Jeepney",
+      "RouteDescription": "Local trip between stops",
+      "Fare": 15,
+      "PricingUnit": "PerPerson",
+      "FareBasis": "Per Person",
+      "EstimatedDuration": 20,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 2,
+      "filed_under": "Bacolod City",
+      "TransportType": "Tricycle",
+      "RouteDescription": "Local trip between stops",
+      "Fare": 60,
+      "PricingUnit": "PerVehicle",
+      "FareBasis": "Per Vehicle",
+      "EstimatedDuration": 15,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 3,
+      "filed_under": "Bacolod City",
+      "TransportType": "Taxi",
+      "RouteDescription": "Local trip between stops",
+      "Fare": 150,
+      "PricingUnit": "PerVehicle",
+      "FareBasis": "Per Vehicle",
+      "EstimatedDuration": 15,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 10,
+      "filed_under": "Bacolod City",
+      "TransportType": "Ceres Bus",
+      "RouteDescription": "Bacolod Northbound Terminal to Silay City",
+      "Fare": 35,
+      "ProviderName": "Vallacar Transit (Ceres Liner)",
+      "EstimatedDuration": 30,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": [
+        "Kept on Bacolod City (where the trip starts), not moved to Silay."
+      ]
+    },
+    {
+      "dataset_id": 11,
+      "filed_under": "Bacolod City",
+      "TransportType": "Ceres Bus",
+      "RouteDescription": "Bacolod Southbound Terminal to Sipalay City",
+      "Fare": 402,
+      "ProviderName": "Vallacar Transit (Ceres Liner)",
+      "EstimatedDuration": 300,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "pamasahe.com Bacolod-Sipalay Ceres schedule (Sep 2026)"
+      ],
+      "review_notes": [
+        "Fare corrected from ₱320 to ₱402 and time from 4 to about 5 hours (fare site updated Sep 2026; it also lists ₱380, so confirm with Ceres)."
+      ]
+    },
+    {
+      "dataset_id": 13,
+      "filed_under": "Bacolod City",
+      "TransportType": "Van",
+      "RouteDescription": "Bacolod Libertad Terminal to Murcia / Mambukal",
+      "Fare": 65,
+      "ProviderName": "Libertad UV Express / Public Van",
+      "EstimatedDuration": 50,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Pending",
+      "sources": [],
+      "review_notes": []
+    },
+    {
+      "dataset_id": 14,
+      "filed_under": "Lakawon Island",
+      "TransportType": "Boat",
+      "RouteDescription": "Cadiz Viejo Jetty to Lakawon Island (round trip)",
+      "Fare": 150,
+      "ProviderName": "Lakawon Island Ferry",
+      "EstimatedDuration": 20,
+      "DataStatus": "Estimated",
+      "VerificationStatus": "Verified",
+      "sources": [
+        "Lakwatsero Lakawon guide (Jun 2025)"
+      ],
+      "review_notes": [
+        "Fare corrected from ₱250 to ₱150 round trip (2025 guide).",
+        "Moved from the jetty place to the Lakawon Island destination."
+      ]
+    }
+  ],
+  "not_loaded": [
+    {
+      "section": "lodging",
+      "ds_id": 6,
+      "name": "Silay Heritage Boutique Inn",
+      "why": "No record of this inn could be found, and its listed phone number looks like a placeholder."
+    },
+    {
+      "section": "lodging",
+      "ds_id": 11,
+      "name": "Sugar Beach Resort Sipalay",
+      "why": "No resort by this exact name could be found at Sugar Beach; the real ones there have other names."
+    },
+    {
+      "section": "test_accounts",
+      "ds_id": null,
+      "name": "4 test accounts",
+      "why": "Not catalog data. Login accounts are only created with your separate yes, and the file holds their passwords in plain text."
+    },
+    {
+      "section": "sandbox_payment_tokens",
+      "ds_id": null,
+      "name": "Sandbox payment tokens",
+      "why": "Not catalog data; the app already recognises test tokens in its payment code."
+    }
+  ]
+}

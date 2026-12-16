@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { costBreakdown, costFor, legacyUnit, priceText, pricingOf, tripEstimate, unitsNeeded } from "../lib/pricing.js";
-import { cleanDescription, destinationFor, isDestination, isPlace, notPlannableReason, travelerCatalog } from "../lib/catalog.js";
+import { cleanDescription, destinationFor, isDestination, isLodging, isPlace, notPlannableReason, travelerCatalog } from "../lib/catalog.js";
 
 const peso = (n) => `₱${Number(n).toLocaleString("en-PH")}`;
 
@@ -124,4 +124,11 @@ test("trip estimate: lodging is per room, meals and rides per person, and nothin
   assert.equal(e.parts.lodging, 2400);
   assert.equal(e.parts.meals, 1620);
   assert.equal(e.parts.transport, 360);
+});
+
+test("catalog: a hotel named after a park is still a place to stay (the Park Inn case)", () => {
+  assert.equal(isLodging({ AccommodationName: "Park Inn by Radisson Bacolod", AccommodationType: "Hotel" }), true);
+  assert.equal(isLodging({ AccommodationName: "Lakawon Island Resort Cottage", AccommodationType: "Resort" }), true);
+  assert.equal(isLodging({ AccommodationName: "Capitol Park and Lagoon", AccommodationType: "" }), false);
+  assert.equal(isLodging({ AccommodationName: "Mambukal Seven Falls Day Tour", AccommodationType: "" }), false);
 });
