@@ -9,6 +9,26 @@ const REG_STEPS = [
   { title: "Secure your account", sub: "Choose a password with at least 8 characters." },
 ];
 
+// Put a photo at /public/login-hero.jpg (Mambukal, Silay heritage houses or Bacolod).
+// If the file is missing, the gradient layers below still render.
+const HERO_BG = [
+  "linear-gradient(to top, rgba(24,20,16,.92) 0%, rgba(24,20,16,.55) 38%, rgba(24,20,16,.15) 70%, rgba(24,20,16,.35) 100%)",
+  "radial-gradient(60% 50% at 85% 10%, rgba(224,118,58,.55) 0%, rgba(224,118,58,0) 70%)",
+  "radial-gradient(70% 60% at 0% 100%, rgba(47,111,134,.65) 0%, rgba(47,111,134,0) 70%)",
+  'url("/login-hero.jpg")',
+  "linear-gradient(135deg, #1f4757 0%, #2f6f86 45%, #e0763a 130%)",
+].join(", ");
+
+const DESTINATIONS = [
+  { name: "Bacolod", dot: "bg-[#f0a36b]" },
+  { name: "Silay", dot: "bg-[#7cc4d8]" },
+  { name: "Mambukal", dot: "bg-[#8fd19e]" },
+];
+
+const FEATURES = ["Budget-validated", "Rule-based", "Local spots"];
+
+const BTN_ACCENT = "!bg-[#d9622b] hover:!bg-[#c4551f] !text-white shadow-[0_8px_20px_-8px_rgba(217,98,43,.7)]";
+
 export default function LoginPage() {
   const { login, register, resetPassword, notice, signedIn, toast } = useApp();
   const [mode, setMode] = useState("in");
@@ -115,18 +135,63 @@ export default function LoginPage() {
 
   return (
     <div className="grid lg:grid-cols-2 min-h-screen">
-      <div className="hidden lg:flex bg-bg2 fx-hero-glow px-20 py-16 flex-col gap-5 justify-center">
-        <Logo size={72} />
-        <h2 className="text-[40px] leading-[48px] tracking-[-1px] font-semibold max-w-[460px]">
-          Plan trips that fit your budget.
-        </h2>
-        <p className="text-tx2 max-w-[440px]">
-          Budget-Based Intelligent Travel Itinerary Planning System. Rule-based itineraries validated against your spending limit. Pilot destinations: Bacolod, Silay and Mambukal.
-        </p>
+      {/* Hero */}
+      <div
+        className="hidden lg:flex relative overflow-hidden flex-col justify-between px-16 py-14 text-white"
+        style={{ background: HERO_BG, backgroundSize: "cover", backgroundPosition: "center" }}
+      >
+        <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#e0763a]/30 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#2f6f86]/40 blur-3xl pointer-events-none" />
+
+        <div className="relative inline-flex w-fit items-center gap-3 rounded-2xl bg-white/90 p-2 shadow-lg">
+          <Logo size={48} />
+        </div>
+
+        <div className="relative flex flex-col gap-5">
+          <h2 className="text-[44px] leading-[52px] tracking-[-1px] font-semibold max-w-[480px] drop-shadow-sm">
+            Plan trips that fit your <span className="text-[#f6a56d]">budget.</span>
+          </h2>
+          <p className="text-white/80 max-w-[460px]">
+            Budget-Based Intelligent Travel Itinerary Planning System. Rule-based itineraries validated against your spending limit.
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {DESTINATIONS.map((d) => (
+              <span
+                key={d.name}
+                className="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/25 backdrop-blur px-3.5 py-1.5 text-sm font-medium"
+              >
+                <span className={`h-2 w-2 rounded-full ${d.dot}`} />
+                {d.name}
+              </span>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-x-5 gap-y-2 pt-3 border-t border-white/20 text-[13px] text-white/75">
+            {FEATURES.map((t) => (
+              <span key={t} className="inline-flex items-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f6a56d" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 6 9 17l-5-5" />
+                </svg>
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="grid place-items-center p-4 sm:p-6 overflow-auto">
-        <form onSubmit={submit} noValidate className="bg-card border border-bd rounded-3xl p-6 sm:p-9 w-full max-w-[480px]">
+      {/* Form */}
+      <div className="relative grid place-items-center p-4 sm:p-6 overflow-auto bg-[radial-gradient(60%_50%_at_100%_0%,rgba(224,118,58,.12),transparent_70%),radial-gradient(60%_50%_at_0%_100%,rgba(47,111,134,.12),transparent_70%)]">
+        <form
+          onSubmit={submit}
+          noValidate
+          className="bg-card border border-bd rounded-3xl p-6 sm:p-9 w-full max-w-[480px] shadow-[0_24px_60px_-24px_rgba(47,40,30,.35)]"
+        >
+          <div className="lg:hidden flex items-center gap-3 mb-5">
+            <Logo size={44} />
+            <span className="font-semibold tracking-[-.3px]">BITIPS</span>
+          </div>
+
           <div className="flex gap-2 mb-6">
             <button type="button" onClick={() => switchTo("in")} className={`chip ${mode === "in" ? "chip-on" : ""}`}>
               Sign in
@@ -262,11 +327,11 @@ export default function LoginPage() {
                   </button>
                 )}
                 {step < 2 ? (
-                  <button type="button" onClick={nextStep} className="btn-p flex-1">
+                  <button type="button" onClick={nextStep} className={`btn-p flex-1 ${BTN_ACCENT}`}>
                     Continue →
                   </button>
                 ) : (
-                  <button className="btn-p flex-1" disabled={busy || signedIn}>
+                  <button className={`btn-p flex-1 ${BTN_ACCENT}`} disabled={busy || signedIn}>
                     {busy || signedIn ? "Please wait…" : "Create account"}
                   </button>
                 )}
@@ -296,7 +361,7 @@ export default function LoginPage() {
                 </Field>
                 <label className="flex items-center gap-2 text-[13px] text-tx2 -mt-1"><input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} /> Show password</label>
               </>)}
-              <button className="btn-p w-full mt-5" disabled={busy || signedIn}>
+              <button className={`btn-p w-full mt-5 ${BTN_ACCENT}`} disabled={busy || signedIn}>
                 {busy || signedIn ? "Please wait…" : forgot ? "Send reset link" : "Sign in"}
               </button>
               {mode === "in" && (
