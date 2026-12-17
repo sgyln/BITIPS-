@@ -1,108 +1,455 @@
 "use client";
-import { Suspense, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Shell from "@/components/Shell";
-import TransportGuide from "@/components/TransportGuide";
+import MapView from "@/components/MapView";
+import { AdjustModal, EditModal, ExportModal } from "@/components/TripModals";
+import LodgingModal from "@/components/LodgingModal";
+import RatePrompt, { markPrompted, saveReview, wasPrompted } from "@/components/RatePrompt";
+import PlaceExtras, { ratingLine } from "@/components/PlaceExtras";
+import { describePreferences, tripPreferences } from "@/lib/preferences";
+import { Ends, Field, Icon, Modal, Thumb } from "@/components/ui";
+import { Chips, EmptyResults, PRICE_OPTS, SearchBox, Select, matchPrice } from "@/components/Filters";
+import { Tip } from "@/components/Guide";
 import { useApp } from "@/components/Providers";
-import { dateRange, fDate, place, setTripTransport, tripModeCost, viewTrip } from "@/lib/engine";
-import { tripPreferences } from "@/lib/preferences";
-import { compareTransportOptions } from "@/lib/budget";
-import { costBreakdown, priceText } from "@/lib/pricing";
+import { BD, DIETARY_OPTIONS, FEEDBACK_SCOPES } from "@/lib/consts";
+import { canReview, myReview } from "@/lib/attributes";
+import { insert, now } from "@/lib/db";
+import { addActivity, activeActivities, catalog, recalc, regenerateDay, dateRange, fD, fDate, fT, place, removeItem, retimeItem, swapItem, swapOptions, toMin, viewTrip, regionOf } from "@/lib/engine";
+import { advanceItemStatus, canReviewItem, isDayResolved } from "@/lib/monitoring";
+import { processFeedback } from "@/lib/feedback";
+import { filterGroupMeals, summarizeGroupRequirements } from "@/lib/group";
+import { queryProvider, refsFor, sourceBadge, storeAvailability } from "@/lib/provider";
+import { daysBetween } from "@/lib/engine";
+import { costFor, priceText } from "@/lib/pricing";
 
-const LABEL = { Jeepney: "Jeepney", Tricycle: "Tricycle", Taxi: "Taxi / Grab" };
-const NOTE = {
-  Jeepney: "Cheapest. Fixed routes, so some stops need a short walk or a tricycle.",
-  Tricycle: "Door to door for short hops. Priced per ride, shared by up to 3.",
-  Taxi: "Most comfortable and air-conditioned. Priced per ride.",
-};
+const SLOTS = [["M", "Morning", "bg-mo"], ["A", "Afternoon", "bg-af"], ["E", "Evening", "bg-ev"]];
+const STATUS_CLS = { "In progress": "bg-mo text-efg", Completed: "bg-ev text-ok", Skipped: "bg-bg2 text-tx2", Cancelled: "bg-bg2 text-tx2" };
+const slotOf = (t) => (toMin(t) < 720 ? "M" : toMin(t) < 1020 ? "A" : "E");
 
-// Getting around: chosen once the trip is planned, not while planning (the stops decide what makes sense).
-// Changing the choice here updates the trip's preferences, its fares and its budget.
-export default function GettingAroundPage() {
-  return <Suspense fallback={null}><GettingAround /></Suspense>;
-}
-
-function GettingAround() {
-  const { id } = useParams(), itId = Number(id), sp = useSearchParams(), { db, commit, toast, user } = useApp();
+export default function StudioPage() {
+  const { id } = useParams(), itId = Number(id), r = useRouter(), A = useApp(), { db, commit, toast, failProvider } = A;
+  const [day, setDay] = useState(0), [m, setM] = useState(null), [busy, setBusy] = useState(false);
   const v = viewTrip(db, itId);
-  const [day, setDay] = useState(() => Math.max(0, Number(sp.get("day") || 0)));
-  if (!v || v.it.UserID !== user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Getting around"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
-  const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule;
-  const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat).length, 0);
-  const boatLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => g.boat).length, 0);
-  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.options.length).length, 0);
-  const modes = v.days.flatMap((d) => d.legs).map((g) => g.mode).filter(Boolean);
-  const current = tripPreferences(db, it).PreferredTransportType || [...new Set(modes)].sort((x, y) => modes.filter((m) => m === y).length - modes.filter((m) => m === x).length)[0] || "Jeepney";
-  // Only modes that run between at least one pair of stops on this trip are offered.
-  const kinds = [...new Set(v.days.flatMap((d) => d.legs).flatMap((g) => g.options.map((o) => o.type)))];
-  const sample = (type) => v.days.flatMap((d) => d.legs).flatMap((g) => g.options).find((o) => o.type === type);
-  const options = kinds.map((type) => ({ type, t: sample(type).row, ...tripModeCost(db, itId, type) }));
-  const cheapest = Math.min(...options.map((o) => o.total));
-  const choose = (type) => {
-    if (type === current) return;
-    const e = commit((d) => setTripTransport(d, itId, type));
-    toast(e || `Getting around by ${type.toLowerCase()} now. Fares and budget updated.`);
+  // Plan = shape the itinerary (swap, add, lodging). Track = use it on the trip (start, done, skip, review).
+  const tdy = new Date().toISOString().slice(0, 10);
+  const [mode, setMode] = useState(() => (v && v.it.StartDate <= tdy ? "Track" : "Plan"));
+  const [show, setShow] = useState("All");
+  const [prompt, setPrompt] = useState(null);
+  // Which day (if any) just finished: every stop done, skipped or cancelled. Worked out before the
+  // early return below so the pop-up hook always runs in the same order.
+  const curDay = v?.days?.[Math.min(day, (v?.days?.length || 1) - 1)];
+  const doneDate = curDay && curDay.stops.length && isDayResolved(curDay.stops.map((s) => s.item)) ? curDay.date : null;
+  const dayRated = !!doneDate && (db.itinerary_feedback || []).some((f) => f.ItineraryID === itId && f.TripDate === doneDate && f.FeedbackScope === "EndOfDay");
+  useEffect(() => {
+    if (mode !== "Track" || !doneDate || dayRated || prompt || wasPrompted(`${itId}:day:${doneDate}`)) return;
+    const t = setTimeout(() => setPrompt((p) => p || { k: "day" }), 600);
+    return () => clearTimeout(t);
+  }, [mode, doneDate, dayRated, prompt, itId]);
+  useEffect(() => {
+    const h = (e) => {
+      if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || m || e.metaKey || e.ctrlKey) return;
+      if (e.key === "a") setM({ k: "add" });
+      if (e.key === "f") { failProvider.current = !failProvider.current; toast(failProvider.current ? "Failure simulation ON: provider outage" : "Failure simulation off"); }
+    };
+    window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
+  }, [m, failProvider, toast]);
+  if (!v || v.it.UserID !== A.user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Trip not found"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><p className="text-tx2 mt-1">It may have been deleted, or the link is wrong.</p><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
+  const { it, totals: T, fmt } = v, D = v.days[Math.min(day, v.days.length - 1)], close = () => setM(null), df = T.deficit;
+  const isLast = D.date === v.days[v.days.length - 1].date;
+  const doneCount = D.stops.filter((s) => s.item.ItemStatus === "Completed").length;
+  const skippedCount = D.stops.filter((s) => ["Skipped", "Cancelled"].includes(s.item.ItemStatus)).length;
+  const matchShow = (st) => show === "All" || (show === "Done" ? st === "Completed" : show === "Skipped" ? st === "Skipped" || st === "Cancelled" : !["Completed", "Skipped", "Cancelled"].includes(st));
+
+  const refresh = async () => {
+    setBusy(true);
+    const refs = refsFor(db, regionOf(db, it), daysBetween(it.StartDate, it.EndDate)), q = await queryProvider(refs, { outage: failProvider.current });
+    commit((d) => {
+      const map = storeAvailability(d, refs, q);
+      d.itinerary_item.filter((i) => i.ItineraryID === itId && !i.TransportID).forEach((i) => { const k = i.ActivityID ? "activity" : i.MealID ? "meal" : "lodging", idv = i.ActivityID || i.MealID || i.AccommodationID, s = map[`${k}:${idv}:${i.ItemDate}`]; if (s && i.ItemStatus !== "Booked") i.ItemStatus = s === "Available" ? "Planned" : s; });
+    });
+    setBusy(false); toast(q.live ? "Availability refreshed from provider" : "Provider unavailable. Showing cached records and catalog data.");
   };
-  const destCity = place(db, it.DestinationID)?.City;
-  const interCity = compareTransportOptions(db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && t.AvailabilityStatus !== "Archived" && destCity && (t.DestinationCity === destCity || t.OriginCity === destCity)), { travelers: trav }).map((r) => r.option);
-  const D = v.days[Math.min(day, v.days.length - 1)];
+  const doSwap = (itemId, toId) => { const e = commit((d) => swapItem(d, itId, itemId, toId)); close(); toast(e || "Swapped"); };
+  const doAdd = (a) => { const e = commit((d) => addActivity(d, itId, D.date, a.ActivityID)); close(); toast(e || `Added ${a.ActivityName}`); };
+  const doRem = (item) => { const copy = { ...item }; commit((d) => removeItem(d, itId, item.ItineraryItemID)); close(); toast("Activity removed", "Undo", () => commit((d) => { d.itinerary_item.push(copy); recalc(d, itId); })); };
+  const doRegenDay = () => { const res = commit((d) => regenerateDay(d, itId, D.date)); toast(res?.ok ? `Regenerated Day ${day + 1}` : res?.error || "Could not regenerate day"); };
+  const dayItems = D.stops.map((s) => s.item);
+  const dayResolved = isDayResolved(dayItems);
+  const doStatus = (itemId, nextStatus, reason = null) => {
+    const res = commit((d) => advanceItemStatus(d.itinerary_item.filter((i) => i.ItineraryID === itId && i.ItemDate === D.date && (i.ActivityID || i.MealID)), itemId, nextStatus, reason));
+    toast(res?.ok ? `Marked ${nextStatus}` : res?.error || "Cannot update status");
+    return !!res?.ok;
+  };
+  // Done on a stop asks right away how it was (once per stop), if the traveler can review it.
+  const doDone = (s) => {
+    if (!doStatus(s.item.ItineraryItemID, "Completed")) return;
+    const id = s.kind === "meal" ? s.row.MealID : s.row.ActivityID, key = `${itId}:stop:${s.item.ItineraryItemID}`;
+    if (id && !myReview(db, A.user.UserID, s.kind, id) && canReview(db, A.user.UserID, s.kind, id) && !wasPrompted(key)) setPrompt({ k: "stop", kind: s.kind, id, name: s.name, key });
+  };
+  const closePrompt = (key) => { if (key) markPrompted(key); setPrompt(null); };
+  const allDone = v.days.every((x) => !x.stops.length || isDayResolved(x.stops.map((s) => s.item)));
+  const stayId = D.stay?.row?.AccommodationID;
+  const rateStay = stayId && !myReview(db, A.user.UserID, "lodging", stayId) && canReview(db, A.user.UserID, "lodging", stayId);
+  const sendDayRatings = (vals, note) => {
+    if (vals.day) submitFeedbackDb({ FeedbackScope: "EndOfDay", FeedbackCategory: "TripExperience", Rating: vals.day, Message: note, TargetType: null, TargetID: null, IsSafetyIssue: false });
+    if (vals.trip) submitFeedbackDb({ FeedbackScope: "GeneralTrip", FeedbackCategory: "TripExperience", Rating: vals.trip, Message: vals.day ? "" : note, TargetType: null, TargetID: null, IsSafetyIssue: false });
+    if (vals.stay) commit((d) => saveReview(d, A.user, "lodging", stayId, vals.stay, null, itId));
+    closePrompt(`${itId}:day:${D.date}`);
+    toast("Thanks, your rating is saved.");
+  };
+  const submitFeedbackDb = (fb) => {
+    const res = commit((d) => {
+      const fbRow = insert(d, "itinerary_feedback", {
+        UserID: A.user.UserID,
+        ItineraryID: itId,
+        TripDate: D.date,
+        FeedbackScope: fb.FeedbackScope,
+        FeedbackCategory: fb.FeedbackCategory,
+        Rating: fb.Rating,
+        Message: fb.Message,
+        TargetType: fb.TargetType,
+        TargetID: fb.TargetID,
+        IsSafetyIssue: !!fb.IsSafetyIssue,
+        PriorityLevel: fb.IsSafetyIssue ? "Critical" : "Normal",
+        IsSynthetic: false,
+        CreatedAt: now(),
+      });
+      const out = processFeedback({ ...fb, FeedbackID: fbRow.FeedbackID });
+      out.actions.forEach((a) => insert(d, "feedback_action", { FeedbackID: fbRow.FeedbackID, ...a, CreatedAt: now() }));
+      if (out.verificationRequest) insert(d, "listing_verification_request", { ...out.verificationRequest, CreatedAt: now() });
+      return out;
+    });
+    close();
+    toast(res.priority === "Critical" ? "Safety issue saved & escalated to Critical priority." : res.verificationRequest ? "Verification request saved (catalog unchanged until verified)." : "Feedback saved and processed.");
+  };
+  const stops = [
+    ...D.stops.map((s) => ({ lat: s.pl.Latitude, lng: s.pl.Longitude, name: s.name })),
+    ...(D.stay?.pl?.Latitude != null ? [{ lat: D.stay.pl.Latitude, lng: D.stay.pl.Longitude, name: `Lodging: ${D.stay.row.AccommodationName}` }] : []), // appended last so route-leg indexes stay valid
+  ];
 
   return (
-    <Shell active="Trips" title="Getting around">
-      <main className="flex-1 overflow-auto bg-bg2 p-4 md:p-8">
-        <div className="max-w-[760px] mx-auto flex flex-col gap-4 fx-frame-enter">
-          <div>
-            <Link href={`/trips/${itId}`} className="text-br text-sm font-medium hover:underline">← Back to {it.ItineraryName}</Link>
-            <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px] mt-1">Getting around</h1>
-            <div className="text-tx2">{v.dest.DestinationName} · {dateRange(it.StartDate, it.EndDate)} · {trav} traveler{trav > 1 ? "s" : ""} · {roadLegs} ride{roadLegs === 1 ? "" : "s"} between stops</div>
+    <Shell active="Trips" title={it.ItineraryName}>
+      <div className="flex-1 flex flex-col overflow-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(460px,700fr)_minmax(280px,660fr)] min-h-0">
+        <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0">
+          <div className="flex justify-between items-center gap-3 flex-wrap">
+            <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{v.dest.DestinationName} · {dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""}</div></div>
+            <div className="flex gap-2 flex-wrap items-center">
+              <button className="btn" onClick={() => setM({ k: "edit" })}>Edit details</button>
+              <MoreMenu items={[
+                [busy ? "Checking availability…" : "Check availability", refresh, busy],
+                ["Getting around", () => r.push(`/trips/${itId}/getting-around?day=${day}`)],
+                ["Trip preferences", () => setM({ k: "prefs" })],
+                ["Group travelers", () => setM({ k: "grp" })],
+                ["Export PDF", () => setM({ k: "exp" })],
+                ["Send feedback", () => setM({ k: "fb", scope: "GeneralTrip" })],
+              ]} />
+            </div>
           </div>
-
-          <section className="box">
-            <h2 className="font-semibold text-lg">Your usual way around</h2>
-            <p className="text-tx2 text-sm">Used for every ride where it runs. Not every stop has a jeepney, tricycle or taxi, so a ride it can't serve switches to what is available there. You can change any single ride in Day by day.</p>
-            <div role="radiogroup" aria-label="Your usual way around" className="grid sm:grid-cols-3 gap-3 mt-3">
-              {options.map(({ type, t, total, rides, all }) => {
-                const on = type === current;
-                return (
-                  <button key={type} type="button" role="radio" aria-checked={on} onClick={() => choose(type)}
-                    className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
-                    <span className="flex items-center justify-between gap-2"><b>{LABEL[type] || type}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest</span>}</span>
-                    <span className="lab text-tx2">{costBreakdown(t, "transport", trav, fmt, R)}</span>
-                    <span className="text-sm">Runs on {rides} of {all} ride{all === 1 ? "" : "s"} · <b>{fmt(total)}</b> for the trip</span>
-                    <span className="lab text-tx2">{NOTE[type] || t.ProviderName}</span>
-                  </button>
-                );
-              })}
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <div role="tablist" aria-label="View" className="inline-flex p-1 rounded-full bg-card border border-bd">
+              {[["Plan", "Plan itinerary"], ["Track", "On the trip"]].map(([k, l]) => <button key={k} role="tab" aria-selected={mode === k} onClick={() => setMode(k)} className={`px-4 h-9 rounded-full font-semibold transition-colors ${mode === k ? "bg-tx text-white" : "text-tx2 hover:text-tx"}`}>{l}</button>)}
             </div>
-            {!options.length && <div className="note">No local transport is listed between your stops yet.</div>}
-            {uncovered > 0 && <div className="note note-w">{uncovered} ride{uncovered === 1 ? " has" : "s have"} no local transport listed, so {uncovered === 1 ? "it isn't" : "they aren't"} in your budget.</div>}
-            {boatLegs > 0 && <div className="note note-w">{boatLegs} move{boatLegs === 1 ? "" : "s"} on this trip need a boat. Boat fares are part of the stop's price or arranged on the day.</div>}
-          </section>
-
-          {interCity.length > 0 && <section className="box">
-            <h2 className="font-semibold text-lg">Getting there and back</h2>
-            <p className="text-tx2 text-sm">Buses, vans and boats between cities. These are not added to your budget.</p>
-            <div className="flex flex-col mt-2">
-              {interCity.map((t) => (
-                <div key={t.TransportID} className="row items-start flex-wrap">
-                  <div className="min-w-0">
-                    <b>{t.TransportType}</b> · {t.RouteDescription || `${t.OriginCity} → ${t.DestinationCity}`}
-                    <div className="lab text-tx2">{[t.ProviderName, t.BoardingLocation && `From ${t.BoardingLocation}`, t.ScheduleInfo, t.BookingInfo].filter(Boolean).join(" · ")}</div>
-                  </div>
-                  <span className="text-right whitespace-nowrap"><b>{t.Fare != null ? priceText(t, "transport", fmt, R) : "Fare not confirmed"}</b><span className="block lab text-tx2">{t.EstimatedDuration ? `about ${Math.round(t.EstimatedDuration / 6) / 10} h` : ""}</span></span>
+            {mode === "Track" && D.stops.length > 0 && <span className="flex items-center gap-2 flex-wrap"><span className="lab text-tx2">{doneCount} of {D.stops.length} done</span>{dayResolved && !dayRated && <button className="btn-sm" onClick={() => setPrompt({ k: "day" })}>★ Rate Day {day + 1}</button>}{dayResolved && dayRated && <span className="badge bg-ev text-ok">Day rated</span>}</span>}
+          </div>
+          {mode === "Plan" && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
+          {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">{v.days.map((x, i) => <button key={x.date} className={`chip shrink-0 !py-1.5 text-left ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}><span className="block leading-tight">Day {i + 1}</span><span className={`block lab font-normal ${i === day ? "text-white/75" : "text-tx2"}`}>{fDate(x.date, { weekday: "short", month: "short", day: "numeric" })}</span></button>)}</div>
+          {mode === "Track" && D.stops.length > 0 && doneCount + skippedCount > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
+          {SLOTS.map(([k, label, c]) => {
+            const L = D.stops.map((s, idx) => ({ ...s, idx })).filter((s) => slotOf(s.item.StartTime) === k && (mode === "Plan" || matchShow(s.item.ItemStatus))); if (!L.length) return null;
+            return (
+              <div key={k} className="max-w-[660px]">
+                <div className={`inline-block px-4 py-1 rounded-t-[10px] lab ${c}`}>{label}</div>
+                <div className={`${c} rounded-b-2xl rounded-tr-2xl p-3 flex flex-col gap-2`}>
+                  {L.map((s) => { const leg = D.legs.find((g) => g.to === s.idx), st = s.item.ItemStatus, finished = ["Completed", "Skipped", "Cancelled"].includes(st); return (
+                    <div key={s.item.ItineraryItemID}>
+                      {leg && <div className="lab text-tx2 px-2 pb-1">{leg.boat ? "⚠ No road route (boat access)" : (leg.mode ? `↓ ${leg.mins} min by ${leg.mode.toLowerCase()}` : `↓ ${leg.mins} min · no local transport listed`)}</div>}
+                      <div className={`bg-white rounded-2xl p-3 flex items-center gap-3 ${finished ? "opacity-60" : ""}`}>
+                        <div className="w-10 h-10 rounded-xl grid place-items-center shrink-0 bg-bg2">{st === "Completed" ? <span className="text-ok font-semibold">✓</span> : <Icon t={s.kind === "meal" ? "Culinary" : s.row.ActivityType} size={20} />}</div>
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          {mode === "Plan"
+                            ? <button type="button" className="lab text-br self-start hover:underline" aria-label={`Change time for ${s.name}, now ${fT(s.item.StartTime)}`} onClick={() => setM({ k: "time", item: s.item, name: s.name, row: s.row })}>{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))} ✎</button>
+                            : <span className="lab text-br">{fT(s.item.StartTime)} · {fD(toMin(s.item.EndTime) - toMin(s.item.StartTime))}</span>}
+                          <button type="button" className="font-semibold truncate text-left hover:underline" onClick={() => setM({ k: "info", kind: s.kind, row: s.row, name: s.name, pl: s.pl })}>{s.name}</button>
+                          <span className="lab text-tx2 flex gap-2 items-center flex-wrap">{s.item.EstimatedCost ? fmt(s.item.EstimatedCost) : "Free"}{(st === "Limited" || st === "Unavailable") ? <span className="badge bg-ebg text-df">{st}</span> : mode === "Track" && st !== "Planned" && <span className={`badge ${STATUS_CLS[st] || "bg-bg2 text-tx2"}`}>{st}</span>}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {mode === "Track" && !finished && (
+                            <>
+                              <button className="text-tx2 text-xs hover:text-tx px-1" onClick={() => setM({ k: "skip", item: s.item, name: s.name })}>Skip</button>
+                              {st === "In progress" ? <button className="btn-sm !bg-tx !text-white !border-tx" onClick={() => doDone(s)}>Done</button> : <button className="btn-sm" onClick={() => doStatus(s.item.ItineraryItemID, "In progress")}>Start</button>}
+                            </>
+                          )}
+                          {mode === "Plan" && <><button className="btn-sm" onClick={() => setM({ k: "swap", item: s.item })}>Swap</button><button className="px-1.5 text-base text-tx2" title="Remove" aria-label={`Remove ${s.name}`} onClick={() => setM({ k: "rem", item: s.item, name: s.name })}>✕</button></>}
+                        </div>
+                      </div>
+                    </div>); })}
                 </div>
-              ))}
+              </div>);
+          })}
+          {(D.stay || !isLast) && <div className="max-w-[660px] bg-white rounded-2xl p-3 flex items-center gap-3 flex-wrap">
+            {D.stay && <Thumb src={D.stay.row.ImageURL || D.stay.pl.ImageURL} alt={D.stay.row.AccommodationName} icon="Map" size={56} />}
+            <div className="flex-1 min-w-0">
+              <div className="lab text-tx2">Lodging tonight</div>
+              {D.stay ? <><button type="button" className="font-semibold truncate text-left hover:underline block max-w-full" onClick={() => setM({ k: "info", kind: "lodging", row: D.stay.row, name: D.stay.row.AccommodationName, pl: D.stay.pl })}>{D.stay.row.AccommodationName}</button><div className="lab text-tx2">{D.stay.row.AccommodationType} · {D.stay.pl.DestinationName} · {fmt(D.stay.item.EstimatedCost)} · check-in {fT(D.stay.item.StartTime)}{D.stay.row.Address ? ` · ${D.stay.row.Address}` : ""}</div></> : <div className="text-tx2">No lodging chosen for this night.</div>}
             </div>
-          </section>}
-
-          <section className="flex flex-col gap-3">
-            <h2 className="font-semibold text-lg">Day by day</h2>
-            <div className="fx-seg" role="tablist" aria-label="Day">{v.days.map((x, i) => <button key={x.date} role="tab" aria-selected={i === day} onClick={() => setDay(i)}>Day {i + 1} · {fDate(x.date, { month: "short", day: "numeric" })}</button>)}</div>
-            <TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} title={`Day ${day + 1}: ride by ride`} showInterCity={false} />
-          </section>
+            {mode === "Plan" && <button className="btn-sm" onClick={() => setM({ k: "stay" })}>{D.stay ? "Change lodging" : "Choose lodging"}</button>}
+          </div>}
+          {mode === "Plan" && <div className="flex gap-2 flex-wrap max-w-[660px]"><button className="btn-sm" onClick={() => setM({ k: "add" })}>+ Add activity</button><button className="text-tx2 text-xs font-medium hover:text-tx px-2" onClick={doRegenDay}>↻ Rebuild this day</button></div>}
+          {D.stops.length > 0 && <Link href={`/trips/${itId}/getting-around?day=${day}`} className="max-w-[660px] card-hover flex items-center gap-3 px-4 py-3">
+            <span className="w-10 h-10 rounded-xl grid place-items-center bg-bg2 shrink-0"><Icon t="Map" size={20} /></span>
+            <span className="flex-1 min-w-0"><b className="block">Getting around</b><span className="lab text-tx2 block truncate">{D.legs.length ? `${D.legs.length} ride${D.legs.length > 1 ? "s" : ""} today by ${(D.legs.find((g) => !g.boat)?.mode || "local transport").toLowerCase()} · ${fmt(D.legs.reduce((n, g) => n + (g.cost || 0), 0))}` : "No rides needed today"} · bus, boat and fare options</span></span>
+            <span className="text-tx2" aria-hidden="true">→</span>
+          </Link>}
+          {!D.stops.length && <div className="note">This day is empty. <button className="text-br font-medium hover:underline" onClick={() => { setMode("Plan"); setM({ k: "add" }); }}>Add an activity</button></div>}
+          {mode === "Track" && D.stops.length > 0 && show !== "All" && !D.stops.some((s) => matchShow(s.item.ItemStatus)) && <div className="note">Nothing in “{show === "Todo" ? "To do" : show}” for Day {day + 1}. <button className="text-br font-medium hover:underline" onClick={() => setShow("All")}>Show all</button></div>}
+        </main>
+        <MapView stops={stops} legs={D.legs} className="h-[340px] shrink-0 lg:h-auto" />
+      </div>
+      <footer className="shrink-0 bg-card border-t border-bd flex items-center gap-3 px-4 md:px-8 py-3 relative">
+        <div className="min-w-0">
+          <div className="lab text-tx2">Planned spend</div>
+          <div className="font-semibold">{fmt(T.sum)} <span className="text-tx2 font-normal">of {fmt(v.budget.TotalBudget)}</span></div>
         </div>
-      </main>
+        <button className="text-br text-xs font-medium hover:underline" aria-expanded={m?.k === "brk"} onClick={() => setM(m?.k === "brk" ? null : { k: "brk" })}>Breakdown</button>
+        <span className="flex-1" />
+        {df > 0 ? <button className="bg-ebg text-df font-semibold px-4 py-2 rounded-full whitespace-nowrap" onClick={() => setM({ k: "opt" })}>Over by {fmt(df)} · Fix it</button> : <span className="bg-ev text-ok font-semibold px-4 py-2 rounded-full whitespace-nowrap">{fmt(-df)} left</span>}
+        {m?.k === "brk" && <div className="absolute bottom-full left-4 md:left-8 mb-2 w-[260px] bg-card border border-bd rounded-2xl shadow-xl p-3 z-[600] fx-modal-pop">
+          {[["Lodging", T.lodging, "#e8592a"], ["Food", T.meals, "#f59e0b"], ["Activities", T.activities, "#15803d"], ["Getting around", T.transport, "#3d6473"]].map(([l, x, c]) => <div key={l} className="flex justify-between py-1.5"><span className="flex items-center gap-2"><i className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span><b>{fmt(x)}</b></div>)}
+          {T.contingency > 0 && <div className="flex justify-between py-1.5 border-t border-bd mt-1 text-tx2"><span>Set aside for extras (not planned)</span><span>{fmt(T.contingency)}</span></div>}
+        </div>}
+      </footer>
+
+      {m?.k === "time" && <TimeModal item={m.item} name={m.name} row={m.row} onClose={close} onSave={(start, dur) => { const e = commit((d) => retimeItem(d, itId, m.item.ItineraryItemID, start, dur)); if (e) return e; close(); toast(`Moved ${m.name} to ${fT(start)}`); return null; }} />}
+      {m?.k === "swap" && <SwapModal itId={itId} item={m.item} onPick={doSwap} onClose={close} fmt={fmt} />}
+      {m?.k === "add" && <AddActivityModal region={v.dest.Region} exclude={D.stops.map((x) => x.row.ActivityID).filter(Boolean)} travelers={it.NumberOfTravelers} dayNo={day + 1} fmt={fmt} onPick={doAdd} onClose={close} />}
+      {m?.k === "rem" && <Modal onClose={close}><h2 className="text-[22px] font-semibold">Remove this activity?</h2><p className="text-tx2">{m.name} will be removed from Day {day + 1}.</p><Ends><button className="btn" onClick={close}>Keep</button><button className="btn-p" onClick={() => doRem(m.item)}>Remove</button></Ends></Modal>}
+      {m?.k === "stay" && <LodgingModal itId={itId} date={D.date} dayNo={v.days.indexOf(D) + 1} onClose={close} />}
+      {m?.k === "edit" && <EditModal itId={itId} onClose={close} />}
+      {m?.k === "exp" && <ExportModal itId={itId} onClose={close} />}
+      {m?.k === "opt" && <AdjustModal itId={itId} onClose={close} onEdit={() => setM({ k: "edit" })} />}
+      {m?.k === "fb" && <FeedbackModal initial={m} targets={[...D.stops.map((s) => [s.kind, s.row.ActivityID || s.row.MealID, s.name]), ...(D.stay ? [["lodging", D.stay.row.AccommodationID, D.stay.row.AccommodationName]] : [])]} onClose={close} onSubmit={submitFeedbackDb} />}
+      {m?.k === "skip" && <SkipModal item={m.item} name={m.name} onClose={close} onConfirm={(reason) => { doStatus(m.item.ItineraryItemID, "Skipped", reason); close(); }} />}
+      {m?.k === "grp" && <GroupModal itId={itId} region={v.dest.Region} onClose={close} />}
+      {m?.k === "info" && <Modal onClose={close} wide>
+        <h2 className="text-[22px] font-semibold pr-8">{m.name}</h2>
+        <div className="lab text-tx2">{[m.pl?.DestinationName, m.pl?.Region].filter(Boolean).join(" · ")} · {ratingLine(db, m.kind, m.row[{ activity: "ActivityID", meal: "MealID", lodging: "AccommodationID" }[m.kind]])}</div>
+        {m.row.Description && <p className="text-tx2 mt-2 leading-relaxed">{m.row.Description}</p>}
+        <PlaceExtras kind={m.kind} item={m.row} place={m.pl} />
+        <Ends><button className="btn" onClick={close}>Close</button></Ends>
+      </Modal>}
+      {prompt?.k === "stop" && <RatePrompt title={`How was ${prompt.name}?`} subtitle="Your rating helps other travelers and shows on the listing." items={[{ key: "r", label: prompt.name }]} noteLabel="Short review (optional)"
+        onLater={() => closePrompt(prompt.key)}
+        onSubmit={(vals, note) => { commit((d) => saveReview(d, A.user, prompt.kind, prompt.id, vals.r, note, itId)); closePrompt(prompt.key); toast("Thanks, your review is posted."); }} />}
+      {prompt?.k === "day" && <RatePrompt
+        title={allDone && isLast ? "That's the end of your trip" : `That's Day ${day + 1} done`}
+        subtitle={allDone && isLast ? "How did it go? Rate the last day and the trip as a whole." : `${doneCount} of ${D.stops.length} stops done. How was it?`}
+        items={[{ key: "day", label: `Day ${day + 1}` }, ...(allDone && isLast ? [{ key: "trip", label: "The whole trip" }] : []), ...(rateStay ? [{ key: "stay", label: `Your stay: ${D.stay.row.AccommodationName}` }] : [])]}
+        onLater={() => closePrompt(`${itId}:day:${D.date}`)}
+        onMore={() => { closePrompt(`${itId}:day:${D.date}`); setM({ k: "fb", scope: "EndOfDay" }); }}
+        onSubmit={sendDayRatings} />}
+      {m?.k === "prefs" && <Modal onClose={close}>
+        <h2 className="text-[22px] font-semibold">Preferences for this trip</h2>
+        <p className="text-tx2">{it.PlanningMode === "Manual" ? "You planned this trip yourself. New stops you add use these preferences." : it.PreferenceSource === "Trip" ? "Built from the answers you gave for this trip." : "Built from your saved preferences."}{(db.trip_day_preference || []).some((x) => x.ItineraryID === itId && x.TripDate === D.date) ? ` Day ${day + 1} has its own answers.` : ""}</p>
+        <dl className="mt-3">{describePreferences(tripPreferences(db, it, D.date)).map(([k, x]) => <div key={k} className="row"><dt className="text-tx2">{k}</dt><dd className="text-right font-medium">{x}</dd></div>)}</dl>
+        <p className="lab text-tx2 mt-2">Showing Day {day + 1}. Rebuild a day to apply its preferences again.</p>
+        <Ends><button className="btn" onClick={close}>Close</button></Ends>
+      </Modal>}
     </Shell>
+  );
+}
+
+function TimeModal({ item, name, row, onSave, onClose }) {
+  const [start, setStart] = useState(item.StartTime?.slice(0, 5) || "09:00");
+  const [dur, setDur] = useState(Math.max(15, toMin(item.EndTime) - toMin(item.StartTime)) || 60);
+  const [err, setErr] = useState("");
+  const hours = row?.OpeningTime && row?.ClosingTime ? `Open ${fT(row.OpeningTime)} – ${fT(row.ClosingTime)}` : row && "OpeningTime" in row ? "Opening hours not confirmed, so check before you go." : null;
+  const save = (e) => { e.preventDefault(); setErr(onSave(start, dur) || ""); };
+  return (
+    <Modal onClose={onClose}>
+      <form onSubmit={save} noValidate>
+        <h2 className="text-[22px] font-semibold">Change time</h2>
+        <p className="text-tx2">{name}{hours ? ` · ${hours}` : ""}</p>
+        <div className="grid grid-cols-2 gap-3 mt-4">
+          <Field label="Start time" error={err}><input type="time" className="input" step={300} value={start} onChange={(e) => { setStart(e.target.value); setErr(""); }} /></Field>
+          <Field label="How long"><select className="input" value={dur} onChange={(e) => { setDur(+e.target.value); setErr(""); }}>
+            {[...new Set([15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, dur])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{fD(x)}</option>)}
+          </select></Field>
+        </div>
+        <p className="lab text-tx2 mt-2">Ends at {fT(toMin(start || "00:00") + dur)}. Other stops stay where they are; we&apos;ll stop you if this clashes with one.</p>
+        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p">Save time</button></Ends>
+      </form>
+    </Modal>
+  );
+}
+
+function SwapModal({ itId, item, onPick, onClose, fmt }) {
+  const { db } = useApp(), opts = swapOptions(db, itId, item.ItineraryItemID), it = db.itinerary.find((x) => x.ItineraryID === itId);
+  return (
+    <Modal onClose={onClose}>
+      <h2 className="text-[22px] font-semibold">Swap activity</h2><p className="text-tx2">Only options that fit the schedule and opening hours are shown.</p>
+      {opts.map((o) => { const id = o.row.ActivityID || o.row.MealID, diff = (o.unit * it.NumberOfTravelers) - item.EstimatedCost; return (
+        <button key={id} className="opt" onClick={() => onPick(item.ItineraryItemID, id)}><span>{o.name}</span><span className={diff < 0 ? "text-ok font-semibold" : ""}>{fmt(o.unit * it.NumberOfTravelers)}{diff < 0 ? ` · saves ${fmt(-diff)}` : ""}</span></button>); })}
+      {!opts.length && <div className="note note-w">No alternatives fit this slot.</div>}
+      <Ends><button className="btn" onClick={onClose}>Cancel</button></Ends>
+    </Modal>
+  );
+}
+
+function FeedbackModal({ initial, targets = [], onClose, onSubmit }) {
+  // Default is a quick star rating. Reporting a problem is one click away, not a form the person has to parse.
+  const [scope, setScope] = useState(initial?.scope || "GeneralTrip");
+  const [rating, setRating] = useState(0);
+  const [msg, setMsg] = useState("");
+  const [problem, setProblem] = useState(false);
+  const [target, setTarget] = useState(initial?.targetId != null ? `${initial.targetType}:${initial.targetId}` : "");
+  const MAX = 1000;
+  const isReport = problem && (scope === "SafetyComplaint" || scope === "InaccuracyReport");
+  const submit = (e) => {
+    e.preventDefault();
+    if (isReport ? !msg.trim() || (scope === "InaccuracyReport" && !target) : !rating) return;
+    const [tType, tId] = target ? target.split(":") : [null, null];
+    onSubmit({
+      FeedbackScope: scope,
+      FeedbackCategory: scope === "SafetyComplaint" ? "Safety" : scope === "InaccuracyReport" ? "ListingAccuracy" : "TripExperience",
+      Rating: scope === "InaccuracyReport" ? null : rating || null,
+      Message: msg.trim(),
+      TargetType: isReport && tType ? tType : initial?.targetType || null,
+      TargetID: isReport && tId ? Number(tId) : initial?.targetId || null,
+      IsSafetyIssue: scope === "SafetyComplaint",
+    });
+  };
+  return (
+    <Modal onClose={onClose}>
+      <form onSubmit={submit}>
+        {!problem ? <>
+          <h2 className="text-[22px] font-semibold">{scope === "EndOfDay" ? "How was your day?" : "How's the trip going?"}</h2>
+          <div className="flex gap-1 mt-4" role="radiogroup" aria-label="Rating">
+            {[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`} onClick={() => setRating(n)} className={`text-4xl leading-none transition-transform hover:scale-110 ${n <= rating ? "text-hi" : "text-bd"}`}>★</button>)}
+          </div>
+          <textarea aria-label="Comment (optional)" maxLength={MAX} className="input mt-4 !h-20 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Anything to add? (optional)" />
+          <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(true); setScope("InaccuracyReport"); }}>Report a problem instead</button>
+        </> : <>
+          <h2 className="text-[22px] font-semibold">Report a problem</h2>
+          <div className="flex gap-2 mt-3 flex-wrap">
+            {[["InaccuracyReport", "Wrong info (price, hours, closed)"], ["SafetyComplaint", "Safety concern"]].map(([k, l]) => <button key={k} type="button" onClick={() => setScope(k)} className={`chip ${scope === k ? "chip-on" : ""}`}>{l}</button>)}
+          </div>
+          {scope === "InaccuracyReport" && <select aria-label="Which place?" className="input mt-3" value={target} onChange={(e) => setTarget(e.target.value)}><option value="">Which place is it about?</option>{targets.map(([k, idv, name]) => <option key={`${k}:${idv}`} value={`${k}:${idv}`}>{name}</option>)}</select>}
+          <textarea aria-label="What happened?" maxLength={MAX} className="input mt-3 !h-24 py-2" value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="What happened?" />
+          <p className="lab text-tx2 text-right">{msg.length}/{MAX}</p>
+          {scope === "SafetyComplaint" && <p className="lab text-df mt-2">Safety reports go straight to an administrator.</p>}
+          <button type="button" className="text-br text-xs font-medium mt-3 hover:underline" onClick={() => { setProblem(false); setScope(initial?.scope || "GeneralTrip"); }}>← Back to rating</button>
+        </>}
+        <Ends><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn-p" disabled={isReport ? !msg.trim() || (scope === "InaccuracyReport" && !target) : !rating}>Send</button></Ends>
+      </form>
+    </Modal>
+  );
+}
+
+function SkipModal({ name, onClose, onConfirm }) {
+  const [reason, setReason] = useState("");
+  return (
+    <Modal onClose={onClose}>
+      <h2 className="text-[22px] font-semibold">Skip activity?</h2>
+      <p className="text-tx2">{name} will be marked as Skipped (not Completed).</p>
+      <div className="mt-3"><label className="lab text-tx2">Reason (optional)</label><input className="input mt-1" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Weather, closed, schedule change" /></div>
+      <Ends><button className="btn" onClick={onClose}>Cancel</button><button className="btn-p" onClick={() => onConfirm(reason.trim() || null)}>Mark Skipped</button></Ends>
+    </Modal>
+  );
+}
+
+function GroupModal({ itId, region, onClose }) {
+  const { db, commit, toast } = useApp();
+  const [name, setName] = useState(""), [diet, setDiet] = useState("None"), [acc, setAcc] = useState(""), [email, setEmail] = useState("");
+  const travelers = (db.trip_traveler || []).filter((t) => t.ItineraryID === itId);
+  const prefsById = Object.fromEntries((db.traveler_preference || []).map((p) => [p.TravelerID, p]));
+  const summary = summarizeGroupRequirements(travelers, prefsById);
+  const mealCheck = filterGroupMeals(catalog(db, region).meals, summary.individual.map((i) => ({ ...i, MandatoryConstraints: i.MandatoryConstraints })));
+  const add = () => {
+    if (!name.trim()) return;
+    commit((d) => {
+      const t = insert(d, "trip_traveler", { ItineraryID: itId, TravelerName: name.trim(), IsOrganizer: travelers.length === 0, AgeGroup: "Adult", SubmissionStatus: "Organizer-Entered", IsSynthetic: false, CreatedAt: now() });
+      insert(d, "traveler_preference", { TravelerID: t.TravelerID, DietaryRequirements: diet, AccessibilityRequirements: acc.trim() || null, MandatoryConstraints: diet !== "None" ? [diet] : [], FlexiblePreferences: [], UpdatedAt: now() });
+    });
+    setName(""); setAcc(""); toast("Traveler added");
+  };
+  const invite = () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return toast("Enter a valid invitee email");
+    const token = "inv_" + Math.random().toString(36).slice(2, 10);
+    commit((d) => insert(d, "traveler_invitation", { ItineraryID: itId, InviteeEmail: email.trim().toLowerCase(), InviteToken: token, Status: "Pending", SentAt: now() }));
+    setEmail(""); toast(`Invitation created (${token})`);
+  };
+  return (
+    <Modal onClose={onClose}>
+      <h2 className="text-[22px] font-semibold">Group Travelers &amp; Compatibility</h2>
+      <p className="text-tx2">Mandatory constraints: {summary.groupMandatory.length ? summary.groupMandatory.join(", ") : "None"} · Compatible meals in region: {mealCheck.compatible.length}/{catalog(db, region).meals.length}</p>
+      {mealCheck.hasConflict && <div className="note note-w mt-2">{mealCheck.conflictSummary}</div>}
+      <div className="mt-3 flex flex-col gap-1.5">
+        {travelers.map((t) => { const p = prefsById[t.TravelerID]; return <div key={t.TravelerID} className="row"><span><b>{t.TravelerName}</b> <span className="lab text-tx2">({t.SubmissionStatus})</span></span><span className="lab text-tx2">{p?.DietaryRequirements || "None"}{p?.AccessibilityRequirements ? ` · ${p.AccessibilityRequirements}` : ""}</span></div>; })}
+      </div>
+      <div className="mt-4 grid sm:grid-cols-3 gap-2">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Traveler name" />
+        <select className="input" value={diet} onChange={(e) => setDiet(e.target.value)}>{DIETARY_OPTIONS.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+        <input className="input" value={acc} onChange={(e) => setAcc(e.target.value)} placeholder="Accessibility" />
+      </div>
+      <div className="mt-2 flex gap-2"><button className="btn-sm" onClick={add}>+ Add traveler</button></div>
+      <div className="mt-4 flex gap-2"><input className="input flex-1" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Invite traveler by email" /><button className="btn-sm" onClick={invite}>Send invite</button></div>
+      <Ends><button className="btn" onClick={onClose}>Close</button></Ends>
+    </Modal>
+  );
+}
+
+function MoreMenu({ items }) {
+  const [open, setOpen] = useState(false), ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    const k = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", h); window.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); window.removeEventListener("keydown", k); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>More ▾</button>
+      {open && <div role="menu" className="absolute right-0 mt-2 z-[600] w-56 bg-card border border-bd rounded-2xl shadow-xl p-1.5 fx-modal-pop">
+        {items.map(([l, fn, dis]) => <button key={l} role="menuitem" disabled={dis} className="w-full text-left px-3 py-2 rounded-xl hover:bg-bg2 font-medium" onClick={() => { setOpen(false); fn(); }}>{l}</button>)}
+      </div>}
+    </div>
+  );
+}
+
+const ACT_TYPES = ["All", "Heritage", "Culinary", "Nature", "Coastal"];
+function AddActivityModal({ region, exclude, travelers, dayNo, fmt, onPick, onClose }) {
+  const { db } = useApp();
+  const [q, setQ] = useState(""), [type, setType] = useState("All"), [price, setPrice] = useState("All"), [sort, setSort] = useState("rec");
+  const base = activeActivities(db).filter((a) => place(db, a.DestinationID)?.Region === region && !exclude.includes(a.ActivityID));
+  const s = q.trim().toLowerCase();
+  let L = base.filter((a) => (type === "All" || a.ActivityType === type) && matchPrice(price, a.ActivityCost) && (!s || `${a.ActivityName} ${a.Description || ""} ${place(db, a.DestinationID)?.DestinationName}`.toLowerCase().includes(s)));
+  if (sort === "low") L = [...L].sort((a, b) => a.ActivityCost - b.ActivityCost);
+  if (sort === "short") L = [...L].sort((a, b) => (a.Duration || 0) - (b.Duration || 0));
+  if (sort === "az") L = [...L].sort((a, b) => a.ActivityName.localeCompare(b.ActivityName));
+  const counts = Object.fromEntries(ACT_TYPES.map((t) => [t, base.filter((a) => t === "All" || a.ActivityType === t).length]));
+  const reset = () => { setQ(""); setType("All"); setPrice("All"); };
+  return (
+    <Modal onClose={onClose} wide>
+      <h2 className="text-[22px] font-semibold">Add activity to Day {dayNo}</h2>
+      <p className="text-tx2">It must fit opening hours and the existing schedule. Prices are for {travelers} traveler{travelers > 1 ? "s" : ""}.</p>
+      <div className="grid gap-2 sm:grid-cols-[1.5fr_1fr_1fr] mt-4">
+        <SearchBox value={q} onChange={setQ} placeholder="Search activities..." />
+        <Select label="Price" value={price} onChange={setPrice} options={PRICE_OPTS(fmt)} />
+        <Select label="Sort" value={sort} onChange={setSort} options={[["rec", "Recommended"], ["low", "Cheapest first"], ["short", "Shortest first"], ["az", "Name: A to Z"]]} />
+      </div>
+      <div className="mt-3"><Chips small options={ACT_TYPES.map((t) => [t, t, counts[t]])} value={type} onChange={setType} /></div>
+      <div className="mt-2 max-h-[45vh] overflow-auto -mx-1 px-1">
+        {L.map((a) => <button key={a.ActivityID} className="opt" onClick={() => onPick(a)}>
+          <span className="flex items-center gap-2.5 min-w-0"><Icon t={a.ActivityType} size={18} /><span className="min-w-0"><span className="block truncate font-medium">{a.ActivityName}</span><span className="block lab text-tx2 truncate">{a.ActivityType} · {a.Duration ? fD(a.Duration) : "Flexible"}{a.OpeningTime ? ` · opens ${fT(a.OpeningTime)}` : ""} · {place(db, a.DestinationID)?.DestinationName}</span></span></span>
+          <span className="font-semibold whitespace-nowrap text-right">{(() => { const c = costFor(a, "activity", travelers, db.system_rule); return !c.known ? "Price not listed" : c.cost ? fmt(c.cost) : "Free"; })()}<span className="block lab text-tx2 font-normal">{priceText(a, "activity", fmt, db.system_rule)}</span></span>
+        </button>)}
+        {!L.length && <div className="mt-2"><EmptyResults title={base.length ? "No activities match" : "Every activity here is already in this day"} hint={base.length ? "Try another type or price." : ""} onReset={base.length ? reset : null} /></div>}
+      </div>
+      <Ends><button className="btn" onClick={onClose}>Cancel</button></Ends>
+    </Modal>
   );
 }
