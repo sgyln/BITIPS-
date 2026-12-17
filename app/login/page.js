@@ -22,7 +22,7 @@ const HERO_BG = [
 const DESTINATIONS = [
   { name: "Bacolod", dot: "bg-[#f0a36b]" },
   { name: "Silay", dot: "bg-[#7cc4d8]" },
-  { name: "Mambukal", dot: "bg-[#8fd19e]" },
+  { name: "Murcia", dot: "bg-[#8fd19e]" },
 ];
 
 const FEATURES = ["Budget-validated", "Rule-based", "Local spots"];
