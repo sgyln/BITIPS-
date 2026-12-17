@@ -10,7 +10,7 @@ const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 const PUBLIC = ["/login", "/reset-password"];
 const SUSPENDED = "This account is suspended. Contact an administrator.";
-const LIVE = ["profiles", "destination", "activity", "accommodation", "meal_option", "transport_option", "system_rule", "itinerary", "booking"];
+const LIVE = ["profiles", "destination", "activity", "accommodation", "meal_option", "transport_option", "system_rule", "itinerary"];
 
 export default function Providers({ children }) {
   const router = useRouter(), path = usePathname();
