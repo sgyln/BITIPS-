@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import TransportGuide from "@/components/TransportGuide";
 import { useApp } from "@/components/Providers";
-import { catalog, dateRange, fDate, itemCost, localTransports, place, regionOf, setTripTransport, viewTrip } from "@/lib/engine";
+import { dateRange, fDate, place, setTripTransport, tripModeCost, viewTrip } from "@/lib/engine";
 import { tripPreferences } from "@/lib/preferences";
 import { compareTransportOptions } from "@/lib/budget";
 import { costBreakdown, priceText } from "@/lib/pricing";
@@ -29,13 +29,15 @@ function GettingAround() {
   const [day, setDay] = useState(() => Math.max(0, Number(sp.get("day") || 0)));
   if (!v || v.it.UserID !== user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Getting around"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
   const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule;
-  const cat = catalog(db, regionOf(db, it));
-  const types = new Map();
-  compareTransportOptions(localTransports(cat), { travelers: trav }).forEach(({ option: t }) => { if (!types.has(t.TransportType)) types.set(t.TransportType, t); });
   const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat).length, 0);
   const boatLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => g.boat).length, 0);
-  const current = v.days.flatMap((d) => d.legs).find((g) => !g.boat)?.mode || tripPreferences(db, it).PreferredTransportType || "Jeepney";
-  const options = [...types.values()].map((t) => ({ t, ride: itemCost(db, "transport", t, trav), total: itemCost(db, "transport", t, trav) * roadLegs }));
+  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.options.length).length, 0);
+  const modes = v.days.flatMap((d) => d.legs).map((g) => g.mode).filter(Boolean);
+  const current = tripPreferences(db, it).PreferredTransportType || [...new Set(modes)].sort((x, y) => modes.filter((m) => m === y).length - modes.filter((m) => m === x).length)[0] || "Jeepney";
+  // Only modes that run between at least one pair of stops on this trip are offered.
+  const kinds = [...new Set(v.days.flatMap((d) => d.legs).flatMap((g) => g.options.map((o) => o.type)))];
+  const sample = (type) => v.days.flatMap((d) => d.legs).flatMap((g) => g.options).find((o) => o.type === type);
+  const options = kinds.map((type) => ({ type, t: sample(type).row, ...tripModeCost(db, itId, type) }));
   const cheapest = Math.min(...options.map((o) => o.total));
   const choose = (type) => {
     if (type === current) return;
@@ -57,23 +59,24 @@ function GettingAround() {
           </div>
 
           <section className="box">
-            <h2 className="font-semibold text-lg">How you'll get between stops</h2>
-            <p className="text-tx2 text-sm">Your budget counts this choice for every ride. Pick another and the fares update right away.</p>
-            <div role="radiogroup" aria-label="How you'll get between stops" className="grid sm:grid-cols-3 gap-3 mt-3">
-              {options.map(({ t, ride, total }) => {
-                const on = t.TransportType === current;
+            <h2 className="font-semibold text-lg">Your usual way around</h2>
+            <p className="text-tx2 text-sm">Used for every ride where it runs. Not every stop has a jeepney, tricycle or taxi, so a ride it can't serve switches to what is available there. You can change any single ride in Day by day.</p>
+            <div role="radiogroup" aria-label="Your usual way around" className="grid sm:grid-cols-3 gap-3 mt-3">
+              {options.map(({ type, t, total, rides, all }) => {
+                const on = type === current;
                 return (
-                  <button key={t.TransportID} type="button" role="radio" aria-checked={on} onClick={() => choose(t.TransportType)}
+                  <button key={type} type="button" role="radio" aria-checked={on} onClick={() => choose(type)}
                     className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
-                    <span className="flex items-center justify-between gap-2"><b>{LABEL[t.TransportType] || t.TransportType}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest cost</span>}</span>
+                    <span className="flex items-center justify-between gap-2"><b>{LABEL[type] || type}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest</span>}</span>
                     <span className="lab text-tx2">{costBreakdown(t, "transport", trav, fmt, R)}</span>
-                    <span className="text-sm">{fmt(ride)} a ride · <b>{fmt(total)}</b> for the trip</span>
-                    <span className="lab text-tx2">{NOTE[t.TransportType] || t.ProviderName}</span>
+                    <span className="text-sm">Runs on {rides} of {all} ride{all === 1 ? "" : "s"} · <b>{fmt(total)}</b> for the trip</span>
+                    <span className="lab text-tx2">{NOTE[type] || t.ProviderName}</span>
                   </button>
                 );
               })}
             </div>
-            {!options.length && <div className="note">No local transport is listed for this area yet.</div>}
+            {!options.length && <div className="note">No local transport is listed between your stops yet.</div>}
+            {uncovered > 0 && <div className="note note-w">{uncovered} ride{uncovered === 1 ? " has" : "s have"} no local transport listed, so {uncovered === 1 ? "it isn't" : "they aren't"} in your budget.</div>}
             {boatLegs > 0 && <div className="note note-w">{boatLegs} move{boatLegs === 1 ? "" : "s"} on this trip need a boat. Boat fares are part of the stop's price or arranged on the day.</div>}
           </section>
 
