@@ -15,7 +15,7 @@ const HERO_BG = [
   "linear-gradient(to top, rgba(24,20,16,.92) 0%, rgba(24,20,16,.55) 38%, rgba(24,20,16,.15) 70%, rgba(24,20,16,.35) 100%)",
   "radial-gradient(60% 50% at 85% 10%, rgba(245,158,11,.5) 0%, rgba(245,158,11,0) 70%)",
   "radial-gradient(70% 60% at 0% 100%, rgba(61,100,115,.7) 0%, rgba(61,100,115,0) 70%)",
-  'url("/login-hero.jpg")',
+  'url("https://images.squarespace-cdn.com/content/v1/5d8eff8d899bd9381a94a113/c5418ce5-8a01-4527-9f94-12e1bfa49155/negros+occidental+tourist+spot+The+Ruins.JPG?format=750w")',
   "linear-gradient(135deg, #243b45 0%, #3d6473 50%, #b7791f 140%)",
 ].join(", ");
 
