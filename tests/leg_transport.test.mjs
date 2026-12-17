@@ -8,7 +8,7 @@ const grab = (name) => { const i = src.indexOf(name); assert.ok(i >= 0, name); r
 
 test("rides are judged per pair of stops, not per region", () => {
   assert.ok(grab("export function legOptions"));
-  assert.match(src, /place\(db, t\.DestinationID\)\?\.City === city/);   // a town only offers what runs in that town
+  assert.match(src, /normalizeCity\(place\(db,t\.DestinationID\)\?\.City\)===normalizeCity\(city\)/);   // a town only offers what runs in that town
   assert.match(src, /routeStops\(x\)\.includes\(aId\) && routeStops\(x\)\.includes\(bId\)/); // jeepney needs a route through both stops
   assert.match(src, /t && B\.has\("Taxi"\) \? \[t\] : \[\]/);             // between towns only a taxi both towns list
 });

@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import { Chips, EmptyResults, Select } from "@/components/Filters";
+import { tripTargetLabels } from "@/lib/day-destinations";
 import { useApp } from "@/components/Providers";
 import { dateRange, place } from "@/lib/engine";
 
@@ -47,7 +48,7 @@ export default function HistoryPage() {
             <div key={t.ItineraryID} className="box flex flex-wrap items-center gap-3 justify-between">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap"><b>{t.ItineraryName}</b><span className={`badge ${STATE_CLS[st]}`}>{st}</span></div>
-                <div className="lab text-tx2">{place(db, t.DestinationID)?.DestinationName} · {dateRange(t.StartDate, t.EndDate)} · {t.NumberOfTravelers} traveler{t.NumberOfTravelers > 1 ? "s" : ""}</div>
+                <div className="lab text-tx2">{tripTargetLabels(db,t).join(" → ")} · {dateRange(t.StartDate, t.EndDate)} · {t.NumberOfTravelers} traveler{t.NumberOfTravelers > 1 ? "s" : ""}</div>
                 <div className="lab text-tx2">{how(t)}{t.CreatedAt ? ` · created ${String(t.CreatedAt).slice(0, 10)}` : ""}</div>
               </div>
               <div className="flex gap-2">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import Shell from "@/components/Shell";
 import TransportGuide from "@/components/TransportGuide";
+import { tripTargetCities } from "@/lib/day-destinations";
 import { useApp } from "@/components/Providers";
 import { dateRange, fDate, place, setTripTransport, tripModeCost, viewTrip } from "@/lib/engine";
 import { tripPreferences } from "@/lib/preferences";
@@ -26,12 +27,12 @@ export default function GettingAroundPage() {
 function GettingAround() {
   const { id } = useParams(), itId = Number(id), sp = useSearchParams(), { db, commit, toast, user } = useApp();
   const v = viewTrip(db, itId);
-  const [day, setDay] = useState(() => Math.max(0, Number(sp.get("day") || 0)));
+  const [day, setDay] = useState(() => Math.max(0, Math.floor(Number(sp.get("day"))||0)));
   if (!v || v.it.UserID !== user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Getting around"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
   const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule;
-  const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.same && !g.missing).length, 0);
+  const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.same).length, 0);
   const boatLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => g.boat).length, 0);
-  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.same && !g.known).length, 0);
+  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.same && (!g.known||g.partial)).length, 0);
   const modes = v.days.flatMap((d) => d.legs).map((g) => g.mode).filter(Boolean);
   const current = tripPreferences(db, it).PreferredTransportType || [...new Set(modes)].sort((x, y) => modes.filter((m) => m === y).length - modes.filter((m) => m === x).length)[0] || "Jeepney";
   // Only modes that run between at least one pair of stops on this trip are offered.
@@ -44,8 +45,8 @@ function GettingAround() {
     const e = commit((d) => setTripTransport(d, itId, type));
     toast(e || `Getting around by ${type.toLowerCase()} now. Fares and budget updated.`);
   };
-  const destCity = place(db, it.DestinationID)?.City;
-  const interCity = compareTransportOptions(db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && t.AvailabilityStatus !== "Archived" && destCity && (t.DestinationCity === destCity || t.OriginCity === destCity)), { travelers: trav }).map((r) => r.option);
+  const cities=tripTargetCities(db,it).map(c=>c.toLowerCase());
+  const interCity = compareTransportOptions(db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && !["Archived","Unavailable"].includes(t.AvailabilityStatus) && [t.DestinationCity,t.OriginCity].some(c=>cities.includes(String(c||"").toLowerCase()))), { travelers: trav }).map((r) => r.option);
   const D = v.days[Math.min(day, v.days.length - 1)];
 
   return (
@@ -55,7 +56,7 @@ function GettingAround() {
           <div>
             <Link href={`/trips/${itId}`} className="text-br text-sm font-medium hover:underline">← Back to {it.ItineraryName}</Link>
             <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px] mt-1">Getting around</h1>
-            <div className="text-tx2">{v.dest.DestinationName} · {dateRange(it.StartDate, it.EndDate)} · {trav} traveler{trav > 1 ? "s" : ""} · {roadLegs} ride{roadLegs === 1 ? "" : "s"} between stops</div>
+            <div className="text-tx2">{v.destinations.join(" → ")} · {dateRange(it.StartDate, it.EndDate)} · {trav} traveler{trav > 1 ? "s" : ""} · {roadLegs} ride{roadLegs === 1 ? "" : "s"} between stops</div>
           </div>
 
           <section className="box">
@@ -67,7 +68,7 @@ function GettingAround() {
                 return (
                   <button key={type} type="button" role="radio" aria-checked={on} onClick={() => choose(type)}
                     className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
-                    <span className="flex items-center justify-between gap-2"><b>{LABEL[type] || type}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest</span>}</span>
+                    <span className="flex items-center justify-between gap-2"><b>{LABEL[type] || type}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && !unknown && <span className="badge bg-ev text-ok">Lowest</span>}</span>
                     <span className="lab text-tx2">{costBreakdown(t, "transport", trav, fmt, R)}</span>
                     <span className="text-sm">Runs on {rides} of {all} ride{all === 1 ? "" : "s"} · <b>{fmt(total)}</b> known fares{unknown ? ` · ${unknown} unpriced` : ""}</span>
                     <span className="lab text-tx2">{NOTE[type] || t.ProviderName}</span>
@@ -77,12 +78,12 @@ function GettingAround() {
             </div>
             {!options.length && <div className="note">No local transport is listed between your stops yet.</div>}
             {uncovered > 0 && <div className="note note-w">{uncovered} ride{uncovered === 1 ? " has" : "s have"} no local transport listed, so {uncovered === 1 ? "it isn't" : "they aren't"} in your budget.</div>}
-            {boatLegs > 0 && <div className="note note-w">{boatLegs} move{boatLegs === 1 ? "" : "s"} on this trip need a boat. Boat fares are part of the stop's price or arranged on the day.</div>}
+            {boatLegs > 0 && <div className="note note-w">{boatLegs} move{boatLegs === 1 ? "" : "s"} on this trip need a boat. Listed directed services may include terminal fares; other boat and local transfer costs remain unverified.</div>}
           </section>
 
           {interCity.length > 0 && <section className="box">
             <h2 className="font-semibold text-lg">Getting there and back</h2>
-            <p className="text-tx2 text-sm">Buses, vans and boats between cities. These are not added to your budget.</p>
+            <p className="text-tx2 text-sm">Other catalog services between trip cities. Only fares selected on actual route legs are included in the budget.</p>
             <div className="flex flex-col mt-2">
               {interCity.map((t) => (
                 <div key={t.TransportID} className="row items-start flex-wrap">

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/AdminShell";
 import { Field } from "@/components/ui";
+import { tripTargetLabels } from "@/lib/day-destinations";
 import { useApp } from "@/components/Providers";
 import { audit } from "@/lib/db";
 import { computeBudget, daysBetween, place } from "@/lib/engine";
@@ -17,13 +18,13 @@ export default function AdminDashboard() {
     const ok = (s) => (!from || s.slice(0, 10) >= from) && (!to || s.slice(0, 10) <= to);
     const its = db.itinerary.filter((i) => i.Status !== "Deleted" && ok(i.CreatedAt) && db.trip_budget.some((b) => b.ItineraryID === i.ItineraryID)), travelers = db.user.filter((u) => u.UserRole === "Traveler");
     const spend = {}, peak = {};
-    its.forEach((i) => { const m = i.CreatedAt.slice(0, 7), c = computeBudget(db, i.ItineraryID); (spend[m] ||= { n: 0, budget: 0, planned: 0 }); spend[m].n++; spend[m].budget += c.budget.TotalBudget; spend[m].planned += c.sum; daysBetween(i.StartDate, i.EndDate).forEach((d) => (peak[d] = (peak[d] || 0) + 1)); });
+    its.forEach((i) => { const m = i.CreatedAt.slice(0, 7), c = computeBudget(db, i.ItineraryID); (spend[m] ||= { n: 0, budget: 0, planned: 0 }); spend[m].n++; spend[m].budget += Number(c.budget.TotalBudget)||0; spend[m].planned += c.sum; daysBetween(i.StartDate, i.EndDate).forEach((d) => (peak[d] = (peak[d] || 0) + 1)); });
     const prefs = db.user_preference.filter((p) => travelers.some((u) => u.UserID === p.UserID));
     const live = (t) => (db[t] || []).filter((x) => x.AvailabilityStatus !== "Archived");
     const coverage = count([...live("activity"), ...live("accommodation"), ...live("meal_option")].map((x) => place(db, x.DestinationID)?.Region || "Other"));
     return {
       its, travelers, audits: db.audit_log.filter((a) => ok(a.ActionDateTime)).length, coverage,
-      popularity: count(its.map((i) => place(db, i.DestinationID)?.DestinationName)), acts: count(prefs.flatMap((p) => (p.PreferredActivityType || "").split(",").filter(Boolean))), accs: count(prefs.map((p) => p.PreferredAccommodationType).filter(Boolean)), meals: count(prefs.map((p) => p.PreferredMealPreference).filter(Boolean)),
+      popularity: count(its.flatMap(i=>tripTargetLabels(db,i))), acts: count(prefs.flatMap((p) => (p.PreferredActivityType || "").split(",").filter(Boolean))), accs: count(prefs.map((p) => p.PreferredAccommodationType).filter(Boolean)), meals: count(prefs.map((p) => p.PreferredMealPreference).filter(Boolean)),
       spend: Object.entries(spend).sort().map(([m, x]) => [m, x.n, Math.round(x.budget / x.n), Math.round(x.planned / x.n)]), peak: Object.entries(peak).sort((a, b) => b[1] - a[1]).slice(0, 8),
     };
   }, [db, from, to]);

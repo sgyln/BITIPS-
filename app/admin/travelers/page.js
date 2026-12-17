@@ -3,6 +3,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { computeBudget } from "@/lib/engine";
 import AdminShell from "@/components/AdminShell";
+import { tripTargetLabels } from "@/lib/day-destinations";
 import { useApp } from "@/components/Providers";
 import { ChartCard, Donut, HBar, Heatmap, Histogram, Kpi, Line, Scatter, binValues, foldOther, pct, peso } from "@/components/Charts";
 import { DOW, avg, countBy, insights, travelerAnalytics, travelerAudit } from "@/lib/analytics";
@@ -49,8 +50,8 @@ function Analytics() {
   const A = useMemo(() => travelerAnalytics(db, { from, to, region, getPlanned: (d,id) => computeBudget(d,id).sum }), [db, from, to, region]);
   const I = insights(A, peso), K = A.kpi;
   // A click on a destination bar narrows the trip-level charts to that destination.
-  const destId = dest && db.destination.find((d) => d.DestinationName === dest)?.DestinationID;
-  const money = dest ? A.money.filter((m) => db.itinerary.find((i) => i.ItineraryID === m.id)?.DestinationID === destId) : A.money;
+
+  const money = dest ? A.money.filter((m) => tripTargetLabels(db,db.itinerary.find(i=>i.ItineraryID===m.id)).includes(dest)) : A.money;
   const bins = binValues(money.map((m) => m.budget), 8);
   return (
     <>
@@ -130,7 +131,7 @@ function Trips() {
   const all = db.itinerary.filter((i) => tIds.has(i.UserID) && i.Status !== "Deleted");
   const statuses = ["All", ...countBy(all.map((i) => i.Status)).map((x) => x[0])];
   const who = (id) => { const u = db.user.find((x) => x.UserID === id); return u ? `${u.FirstName} ${u.LastName}` : "—"; };
-  const rows = all.filter((i) => (st === "All" || i.Status === st) && (!q || `${i.ItineraryName} ${who(i.UserID)} ${db.destination.find((d) => d.DestinationID === i.DestinationID)?.DestinationName}`.toLowerCase().includes(q.toLowerCase())))
+  const rows = all.filter((i) => (st === "All" || i.Status === st) && (!q || `${i.ItineraryName} ${who(i.UserID)} ${tripTargetLabels(db,i).join(" → ")}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (desc ? -1 : 1) * String(a.StartDate).localeCompare(String(b.StartDate))).slice(0, 300);
   const money = (i) => { const b = db.trip_budget.find((x) => x.ItineraryID === i.ItineraryID), p = b ? computeBudget(db,i.ItineraryID).sum : 0; return [Number(b?.TotalBudget) || 0, p]; };
   return (
@@ -139,7 +140,7 @@ function Trips() {
         <select aria-label="Trip status" className="input !w-[180px] !h-10" value={st} onChange={(e) => setSt(e.target.value)}>{statuses.map((x) => <option key={x}>{x}</option>)}</select>
         <span className="lab text-tx2 self-center">{rows.length} trips</span></div>
       <div className="box !p-0 overflow-auto"><table className="w-full"><thead><tr><th className="th">Trip</th><th className="th">Traveler</th><th className="th">Destination</th><th className="th"><button className="font-semibold" onClick={() => setDesc(!desc)}>Dates {desc ? "↓" : "↑"}</button></th><th className="th">People</th><th className="th">Budget / planned</th><th className="th">Status</th></tr></thead>
-        <tbody>{rows.map((i) => { const [b, p] = money(i); return <tr key={i.ItineraryID}><td className="td"><b>{i.ItineraryName}</b></td><td className="td">{who(i.UserID)}</td><td className="td">{db.destination.find((d) => d.DestinationID === i.DestinationID)?.DestinationName || "—"}</td><td className="td whitespace-nowrap tabular-nums">{i.StartDate} to {i.EndDate}</td><td className="td tabular-nums">{i.NumberOfTravelers || 1}</td><td className={`td tabular-nums ${p > b && b ? "text-df font-semibold" : ""}`}>{peso(b)} / {peso(p)}</td><td className="td"><span className="badge bg-bg2 text-tx2">{i.Status}</span></td></tr>; })}</tbody></table>
+        <tbody>{rows.map((i) => { const [b, p] = money(i); return <tr key={i.ItineraryID}><td className="td"><b>{i.ItineraryName}</b></td><td className="td">{who(i.UserID)}</td><td className="td">{tripTargetLabels(db,i).join(" → ") || "—"}</td><td className="td whitespace-nowrap tabular-nums">{i.StartDate} to {i.EndDate}</td><td className="td tabular-nums">{i.NumberOfTravelers || 1}</td><td className={`td tabular-nums ${p > b && b ? "text-df font-semibold" : ""}`}>{peso(b)} / {peso(p)}</td><td className="td"><span className="badge bg-bg2 text-tx2">{i.Status}</span></td></tr>; })}</tbody></table>
         {!rows.length && <div className="p-5 text-tx2">No trips match.</div>}</div>
     </>
   );

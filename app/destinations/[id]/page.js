@@ -15,6 +15,8 @@ import { useApp } from "@/components/Providers";
 import { BD } from "@/lib/consts";
 import { activeActivities, catalog, destinationEstimate, destinationOf, fD, fT, isMain, place } from "@/lib/engine";
 import { priceText } from "@/lib/pricing";
+import { targetMatches,destKey } from "@/lib/day-destinations";
+import { travelerCatalog } from "@/lib/catalog";
 import { cleanDescription } from "@/lib/catalog";
 import useStartPlan from "@/components/useStartPlan";
 
@@ -36,9 +38,11 @@ export default function DestinationDetailPage() {
 
   const data = useMemo(() => {
     if (!db || !dest) return null;
-    const regionCat = catalog(db, dest.Region);
+
     // A single place (a church, a beach) belongs to a destination. Plans start from that destination.
     const main = destinationOf(db, dest) || dest;
+    const c=travelerCatalog(db),matches=row=>targetMatches(db,destKey(main.DestinationID),row.DestinationID);
+    const regionCat={activities:c.activities.filter(matches),stays:c.stays.filter(matches),meals:c.meals.filter(matches),transports:c.transports.filter(t=>matches(t)||[t.OriginCity,t.DestinationCity].includes(main.City))};
     const directActs = activeActivities(db).filter((a) => a.DestinationID === dest.DestinationID);
     // A place shows only its own activities, never the whole region's (QA review 3.3).
     const acts = isMain(dest) ? regionCat.activities : directActs;
@@ -46,7 +50,7 @@ export default function DestinationDetailPage() {
     const meals = regionCat.meals;
     const transports = regionCat.transports;
     const bench = destinationEstimate(db, dest);
-    const nearby = db.destination.filter((d) => d.Status !== "Archived" && d.Region === dest.Region && d.Latitude != null);
+    const nearby = db.destination.filter((d) => d.Status !== "Archived" && targetMatches(db,destKey(main.DestinationID),d) && d.Latitude != null);
     return { main, acts, stays, meals, transports, bench, nearby };
   }, [db, dest]);
 
@@ -142,7 +146,7 @@ export default function DestinationDetailPage() {
                 <span className="text-white font-medium truncate">{dest.DestinationName}</span>
               </div>
               <span className="badge bg-white/20 text-white backdrop-blur-sm">
-                {dest.Status === "Limited" ? "Map browsing only" : "Pilot Coverage"}
+                {dest.Status === "Limited" ? "Limited catalog coverage" : "Pilot Coverage"}
               </span>
             </div>
 
@@ -166,7 +170,7 @@ export default function DestinationDetailPage() {
                     Official page ↗
                   </a>
                 )}
-                {main.Status !== "Limited" && <button
+                {main.Status !== "Archived" && <button
                   onClick={() => start(main.DestinationID)}
                   className="h-11 px-6 rounded-full bg-hi text-tx font-semibold text-sm hover:opacity-90 transition-opacity whitespace-nowrap"
                 >

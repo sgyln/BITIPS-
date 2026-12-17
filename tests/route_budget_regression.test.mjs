@@ -66,3 +66,51 @@ test("generator avoids repeating the only activity and uses server-configured ma
   assert.ok(warnings.some(w=>/unique activities/.test(w)));
   assert.equal(travelerLimit(db.system_rule),8); assert.throws(()=>generate(db,{...p,trav:9}),/Traveler count/);
 });
+
+const {setDayDestinations,addStop,legOptions,previewAdjustments}=await import("../lib/engine.js");
+const {targetsForDay,tripTargetLabels,targetCatalog}=await import("../lib/day-destinations.js");
+const {travelerCatalog}=await import("../lib/catalog.js");
+function crossCity(){
+  const db=fixture();
+  db.destination.push({DestinationID:6,DestinationName:"Silay",City:"Silay",Region:"North",Latitude:10.57,Longitude:123.2,DestinationKind:"Destination",Status:"Limited"},{DestinationID:7,DestinationName:"Museum",City:"Silay",Region:"North",Latitude:10.58,Longitude:123.2,DestinationKind:"Place",ParentDestinationID:6,Status:"Active"},{DestinationID:8,DestinationName:"Silay Hotel",City:"Silay",Region:"North",Latitude:10.59,Longitude:123.2,DestinationKind:"Place",ParentDestinationID:6,Status:"Active"});
+  db.activity.push({...db.activity[0],ActivityID:2,DestinationID:7,ActivityName:"Museum",ActivityCost:10});
+  db.meal_option.push({...db.meal_option[0],MealID:2,DestinationID:7,MealName:"Lunch in Silay",MealType:"Lunch"});
+  db.accommodation.push({...db.accommodation[0],AccommodationID:2,DestinationID:8,AccommodationName:"Silay Hotel",PricePerNight:500});
+  db.transport_option.push({TransportID:2,DestinationID:1,TransportType:"Ceres Bus",TransportLevel:"Inter-City",OriginCity:"DSB",DestinationCity:"Silay",EstimatedDuration:45,Fare:35,PricingUnit:"PerPerson",AvailabilityStatus:"Available"},{...db.transport_option[0],TransportID:3,DestinationID:6});
+  return db;
+}
+test("multiple destinations are saved in order and directed intercity fare is used only on the matching leg",()=>{
+  const db=crossCity(),date="2027-01-01";
+  assert.equal(setDayDestinations(db,1,date,["dest:1","dest:6"]).ok,true);
+  assert.equal(addStop(db,1,date,"activity",2,"17:00"),null);
+  const view=viewTrip(db,1),d=view.days[0],g=d.legs.find(g=>g.toId===7);
+  assert.deepEqual(d.targets,["dest:1","dest:6"]);assert.equal(g.mode,"Ceres Bus");assert.equal(g.cost,140);assert.ok(g.mins>=45);assert.equal(g.partial,true);
+  assert.ok(!legOptions(db,travelerCatalog(db).plannable,7,4).some(r=>r.TransportType==="Ceres Bus"));
+  assert.ok(view.destinations.includes("Silay"));assert.ok(d.legs.some(g=>g.fromId===7&&g.toId===2));
+});
+test("editing one existing day preserves previous and future days and completed visits",()=>{
+  const db=crossCity(),date="2027-01-01";db.itinerary_item.find(i=>i.ItineraryItemID===2).ItemStatus="Completed";
+  const other=db.itinerary_item.find(i=>i.ItineraryItemID===5);const saved=structuredClone(other);
+  const result=setDayDestinations(db,1,date,["dest:6"],{rebuild:true});
+  assert.ok(result.ok);const v=viewTrip(db,1);
+  assert.deepEqual(v.days[0].targets,["dest:6"]);assert.equal(v.days[0].stops[0].item.ItemStatus,"Completed");
+  assert.equal(v.days[0].stay.row.AccommodationID,2);assert.equal(v.days[1].start.row.AccommodationID,2);
+  assert.equal(db.itinerary_item.find(i=>i.ItineraryItemID===5).MealID,saved.MealID);
+  assert.equal(db.itinerary_item.find(i=>i.ItineraryItemID===5).StartTime,saved.StartTime);
+});
+test("custom city without catalog stays selectable and never fabricates visits or prices",()=>{
+  const db=crossCity();db.itinerary=[];db.itinerary_item=[];db.trip_budget=[];const warnings=[];
+  const id=generate(db,{destId:1,userId:1,start:"2027-01-01",end:"2027-01-02",trav:2,budget:10000,cur:"PHP",title:"Custom trip",origin:"Bacolod",dayDestinations:{"2027-01-01":["city:Unlisted City"],"2027-01-02":["dest:6"]},warnings});
+  const v=viewTrip(db,id);assert.deepEqual(v.days[0].targetLabels,["Unlisted City"]);assert.equal(v.days[0].stops.length,0);assert.equal(v.days[0].stay,null);
+  assert.ok(v.days[1].stops.some(s=>s.pl.City==="Silay"));assert.ok(warnings.some(w=>/no stops could be generated/.test(w)));
+});
+test("manual meal from a different city automatically adds the destination, without changing other days",()=>{
+  const db=crossCity(),date="2027-01-01";
+  assert.equal(addStop(db,1,date,"meal",2,"17:00"),null);
+  assert.deepEqual(targetsForDay(db,db.itinerary[0],date),["dest:1","dest:6"]);
+  assert.deepEqual(targetsForDay(db,db.itinerary[0],"2027-01-02"),["dest:1"]);
+});
+test("budget previews do not modify the itinerary or budget",()=>{
+  const db=crossCity(),before=structuredClone(db),out=previewAdjustments(db,1,[]);
+  assert.equal(out.saving,0);assert.deepEqual(db,before);
+});
