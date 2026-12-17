@@ -56,7 +56,7 @@ const db = {
   ],
   trip_budget: [{ ItineraryID: 10, TotalBudget: 5000 }, { ItineraryID: 11, TotalBudget: 3000 }, { ItineraryID: 12, TotalBudget: 2000 }],
   itinerary_item: [{ ItineraryID: 12, EstimatedCost: 2600 }, { ItineraryID: 10, EstimatedCost: 4000 }],
-  booking: [], itinerary_feedback: [{ ItineraryID: 10, Rating: 4, CreatedAt: "2026-12-03" }], listing_review: [{ UserID: 2, Rating: 5, CreatedAt: "2026-12-06" }, { UserID: null, Rating: 3, CreatedAt: "2026-12-06" }],
+  itinerary_feedback: [{ ItineraryID: 10, Rating: 4, CreatedAt: "2026-12-03" }], listing_review: [{ UserID: 2, Rating: 5, CreatedAt: "2026-12-06" }, { UserID: null, Rating: 3, CreatedAt: "2026-12-06" }],
   user_preference: [{ UserID: 1, PreferredActivityType: "Heritage,Nature" }, { UserID: 2, PreferredActivityType: "Nature" }],
   audit_log: [{ UserID: 1, ActionType: "LOGIN", ActionDateTime: "2026-12-05T01:00:00Z" }, { UserID: 9, ActionType: "CATALOG_UPDATE", ActionDateTime: "2026-12-05T02:00:00Z" }, { UserID: null, ActionType: "PRICE_CHANGED", ActionDateTime: "2026-12-05T03:00:00Z" }],
 };
