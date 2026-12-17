@@ -148,7 +148,7 @@ export default function StudioPage() {
   return (
     <Shell active="Trips" title={it.ItineraryName}>
       <div className="flex-1 flex flex-col overflow-auto lg:overflow-hidden lg:grid lg:grid-cols-[minmax(460px,700fr)_minmax(280px,660fr)] min-h-0">
-        <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0">
+        <main className="bg-bg2 p-4 md:p-8 lg:overflow-auto flex flex-col gap-4 min-w-0 shrink-0 lg:shrink lg:min-h-0 [&>*]:shrink-0">
           <div className="flex justify-between items-center gap-3 flex-wrap">
             <div><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">{it.ItineraryName}</h1><div className="text-tx2">{v.destinations.join(" → ")} · {dateRange(it.StartDate, it.EndDate)} · {it.NumberOfTravelers} traveler{it.NumberOfTravelers > 1 ? "s" : ""}</div></div>
             <div className="flex gap-2 flex-wrap items-center">
@@ -171,7 +171,12 @@ export default function StudioPage() {
           </div>
           {mode === "Plan" && <Tip id="trip-plan">This is your draft. Tap a <b>time</b> to change it, <b>Swap</b> to replace a stop, or <b>✕</b> to remove it. The budget updates automatically.</Tip>}
           {mode === "Track" && <Tip id="trip-track">On the day, tap <b>Start</b> when you arrive and <b>Done</b> when you leave. We'll ask how the day went at the end.</Tip>}
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">{v.days.map((x, i) => <button key={x.date} className={`chip shrink-0 !py-1.5 text-left ${i === day ? "chip-on" : ""}`} onClick={() => setDay(i)}><span className="block leading-tight">Day {i + 1}</span><span className={`block lab font-normal ${i === day ? "text-white/75" : "text-tx2"}`}>{fDate(x.date, { weekday: "short", month: "short", day: "numeric" })}</span></button>)}</div>
+          <div role="tablist" aria-label="Itinerary days" className="flex shrink-0 gap-2 overflow-x-auto py-1 -mx-1 px-1 min-h-[62px]">
+            {v.days.map((x,i)=><button key={x.date} type="button" role="tab" aria-selected={D.date===x.date} aria-label={`Day ${i+1}, ${fDate(x.date,{weekday:"long",month:"long",day:"numeric"})}`} className={`chip shrink-0 min-w-[100px] min-h-[52px] !rounded-2xl !py-2 text-left whitespace-nowrap ${D.date===x.date?"chip-on":""}`} onClick={()=>{setDay(i);setShow("All");}}>
+              <span className="block leading-5">Day {i+1}</span>
+              <span className={`block lab font-normal ${D.date===x.date?"text-white/80":"text-tx2"}`}>{fDate(x.date,{weekday:"short",month:"short",day:"numeric"})}</span>
+            </button>)}
+          </div>
           <div className="max-w-[660px] bg-white rounded-2xl p-3 flex flex-col gap-2"><div className="flex justify-between gap-2 items-center"><div><div className="lab text-tx2">Day {v.days.indexOf(D)+1} destinations</div><b>{D.targetLabels.join(" → ")}</b></div><button className="btn-sm" onClick={()=>setM({k:"locations"})}>Edit destinations</button></div>{D.unvisitedTargets.length>0 && <div className="lab text-df">No scheduled visit yet: {D.unvisitedTargets.map(k=>D.targetLabels[D.targets.indexOf(k)]||k).join(", ")}. Add a stop or rebuild this day.</div>}</div>
           {mode === "Track" && D.stops.length > 0 && doneCount + skippedCount > 0 && <Chips small options={[["All", "All", D.stops.length], ["Todo", "To do", D.stops.length - doneCount - skippedCount], ["Done", "Done", doneCount], ["Skipped", "Skipped", skippedCount]]} value={show} onChange={setShow} />}
           {D.start && <div className="max-w-[660px] bg-white rounded-2xl p-3 flex gap-3 items-center"><span className="badge bg-tx text-white">1</span><div><div className="lab text-tx2">{D.start.role==="previous"?"Start from previous day’s last stop":day===0?"Start from lodging (assumed arrival base)":"Start from lodging (previous night)"}</div><b>{D.start.name}</b></div></div>}

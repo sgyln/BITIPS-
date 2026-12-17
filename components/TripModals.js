@@ -5,23 +5,24 @@ import { useApp } from "@/components/Providers";
 import { applyAdjustments, previewAdjustments, suggestAdjustments, updateTrip, viewTrip } from "@/lib/engine";
 import { insert, now, audit } from "@/lib/db";
 import { buildItineraryPdf } from "@/lib/pdf";
+import { budgetInput,budgetNumber,budgetError } from "@/lib/plan-flow";
 import { CURS, MAX_BUDGET, travelerLimit } from "@/lib/consts";
 
 export function EditModal({ itId, onClose }) {
   const { db, commit, toast } = useApp(), v = viewTrip(db, itId);
   const MAX_TRAVELERS = travelerLimit(db.system_rule);
-  const [f, setF] = useState({ title: v.it.ItineraryName, budget: v.budget.TotalBudget, trav: v.it.NumberOfTravelers, cur: v.budget.DisplayCurrency }), [e, setE] = useState({});
+  const [f, setF] = useState({ title: v.it.ItineraryName, budget: budgetInput(v.budget.TotalBudget), trav: v.it.NumberOfTravelers, cur: v.budget.DisplayCurrency }), [e, setE] = useState({});
   const save = () => {
     const x = {};
-    if (!f.title.trim()) x.title = "Required"; if (!(Number.isFinite(f.budget) && f.budget >= 1000 && f.budget <= MAX_BUDGET)) x.budget = "Enter 1,000 to 10,000,000 PHP"; if (!(Number.isInteger(f.trav) && f.trav >= 1 && (f.trav === v.it.NumberOfTravelers || f.trav <= MAX_TRAVELERS))) x.trav = `Whole number from 1 to ${MAX_TRAVELERS}`;
+    if (!f.title.trim()) x.title = "Required"; if (budgetError(f.budget)) x.budget = budgetError(f.budget); if (!(Number.isInteger(f.trav) && f.trav >= 1 && (f.trav === v.it.NumberOfTravelers || f.trav <= MAX_TRAVELERS))) x.trav = `Whole number from 1 to ${MAX_TRAVELERS}`;
     setE(x); if (Object.keys(x).length) return;
-    const error=commit((d) => updateTrip(d, itId, { ...f, title: f.title.trim() })); if(error)return toast(error); onClose(); toast("Trip updated");
+    const error=commit((d) => updateTrip(d, itId, { ...f, budget:budgetNumber(f.budget), title: f.title.trim() })); if(error)return toast(error); onClose(); toast("Trip updated");
   };
   return (
     <Modal onClose={onClose}>
       <h2 className="text-[22px] font-semibold">Edit trip details</h2>
       <Field label="Trip name" error={e.title}><input className="input" value={f.title} onChange={(x) => setF({ ...f, title: x.target.value })} /></Field>
-      <Field label="Total budget (PHP)" error={e.budget}><input type="number" min={1000} max={MAX_BUDGET} className="input" value={f.budget} onChange={(x) => setF({ ...f, budget: +x.target.value })} /></Field>
+      <Field label="Total budget (PHP)" error={e.budget}><input type="number" min={1000} max={MAX_BUDGET} step="0.01" inputMode="decimal" className="input" value={f.budget} onChange={(x) => setF({ ...f, budget: x.target.value })} /></Field>
       <Field label="Travelers" error={e.trav}><input type="number" min={1} max={Math.max(MAX_TRAVELERS, v.it.NumberOfTravelers)} step={1} className="input" value={f.trav} onChange={(x) => setF({ ...f, trav: +x.target.value })} /></Field>
       <Field label="Display currency"><select className="input" value={f.cur} onChange={(x) => setF({ ...f, cur: x.target.value })}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
       <Ends><button className="btn" onClick={onClose}>Cancel</button><button className="btn-p" onClick={save}>Save</button></Ends>

@@ -1,5 +1,6 @@
 "use client";
 import { useApp } from "@/components/Providers";
+import { destinationFor } from "@/lib/catalog";
 import { mainDestinations, place } from "@/lib/engine";
 import useStartPlan from "@/components/useStartPlan";
 
@@ -11,8 +12,8 @@ export default function QueuedBar({ defaultDestId }) {
   const firstAct = db.activity.find((a) => a.ActivityID === picks[0]);
   const firstPlace = firstAct ? place(db, firstAct.DestinationID) : null;
   const targetMain =
+    destinationFor(db,firstPlace)?.DestinationID ||
     defaultDestId ||
-    mainDestinations(db).find((d) => d.Region === firstPlace?.Region)?.DestinationID ||
     mainDestinations(db).find((d) => d.Status === "Active")?.DestinationID;
 
   return (
@@ -27,7 +28,7 @@ export default function QueuedBar({ defaultDestId }) {
               {picks.length} place{picks.length === 1 ? "" : "s"} saved for your trip
             </div>
             <div className="text-xs text-white/70 truncate">
-              {firstPlace ? `Starting around ${firstPlace.Region}` : "Ready to include in your itinerary"}
+              {firstPlace ? `Starting around ${firstPlace.City || firstPlace.Region}` : "Ready to include in your itinerary"}
             </div>
           </div>
         </div>

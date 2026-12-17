@@ -7,6 +7,7 @@ import Shell from "@/components/Shell";
 import { Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { daysBetween, fDate, mainDestinations, place } from "@/lib/engine";
+import { planSteps, initialPlanStep, budgetInput, budgetNumber, budgetError } from "@/lib/plan-flow";
 import { PLAN_PATHS, isoIn, pathOf } from "@/components/useStartPlan";
 import { PrefAccordion, PrefSection, SECTIONS, TRIP_SECTIONS, DAY_SECTIONS } from "@/components/PrefSections";
 import { describePreferences } from "@/lib/preferences";
@@ -16,19 +17,14 @@ import { CURS, DIETARY_OPTIONS, MAX_BUDGET, travelerLimit, rowToPref } from "@/l
 // One question per screen. Each step validates only its own fields, so people never face a wall of inputs.
 // The trip questions only appear on the "Answer a few questions" path, and the per-day screen only when
 // the traveler chose to set some days differently.
-const BASE = [["how", "How to plan"], ["where", "Where & when"], ["locations","Daily destinations"], ["who", "Who's going"], ["budget", "Budget"]];
-const stepsFor = (f) => [
-  ...BASE,
-  ...(f.path === "Trip" ? [["scope", "Trip or days"], ...TRIP_SECTIONS.map((k) => [`pref:${k}`, SECTIONS[k].title]), ...(f.scope === "days" ? [["days", "Day by day"]] : [])] : []),
-  ...(f.path === "Profile" ? [["saved", "Your preferences"]] : []),
-  ["review", "Review"],
-];
+const PREFERENCE_STEPS = TRIP_SECTIONS.map(k=>[`pref:${k}`,SECTIONS[k].title]);
+const stepsFor = f => planSteps(f,PREFERENCE_STEPS);
 
 const budgetClass = (ppd) => (!ppd ? null : ppd < 2000 ? ["Budget-friendly", "bg-ev text-ok"] : ppd < 4500 ? ["Mid-range", "bg-af text-br"] : ["High-end", "bg-mo text-efg"]);
 
 export default function PlanPage() {
   const r = useRouter(), { db, draft, setDraft, picks, prefRow } = useApp();
-  const [f, setF] = useState(draft && { path: pathOf(draft.planningMode), tp: rowToPref(prefRow), scope: "trip", dayPrefs: {}, dayDestinations: {}, ...draft }), [err, setErr] = useState({}), [step, setStep] = useState(0);
+  const [f, setF] = useState(()=>draft && { path: pathOf(draft.planningMode), tp: rowToPref(prefRow), scope: "trip", dayPrefs: {}, dayDestinations: {}, ...draft, budget:budgetInput(draft.budget) }), [err, setErr] = useState({}), [step, setStep] = useState(()=>draft?initialPlanStep(draft,PREFERENCE_STEPS):0);
   const [openDay, setOpenDay] = useState(null), [openSec, setOpenSec] = useState(null);
   const [travelers, setTravelers] = useState(draft?.travelers || [{ name: "Organizer", dietary: "None", accessibility: "", mandatory: [] }]);
   useEffect(() => { if (!draft) r.replace("/"); }, [draft, r]);
@@ -42,10 +38,13 @@ export default function PlanPage() {
 
   const dest = place(db, f.destId);
   const days = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end).length : 0;
-  const ppd = normalizedPerPersonPerDay(f.budget || 0, f.trav || 0, days), cls = budgetClass(ppd);
+  const ppd = normalizedPerPersonPerDay(budgetNumber(f.budget) || 0, f.trav || 0, days), cls = budgetClass(ppd);
   const STEPS = stepsFor(f), mode = PLAN_PATHS.find(([k]) => k === f.path) || PLAN_PATHS[0];
   const key = STEPS[Math.min(step, STEPS.length - 1)][0], last = step >= STEPS.length - 1;
-  const goTo = (k) => setStep(Math.max(0, STEPS.findIndex(([s]) => s === k)));
+  const goTo = (k) => {
+    if(k==="how"){setF(old=>({...old,methodChosen:false}));setStep(0);return;}
+    setStep(Math.max(0, STEPS.findIndex(([s]) => s === k)));
+  };
   const tripDates = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end) : [];
   const dayPlan = normalizeDayPlan(db,f.dayDestinations,tripDates,destKey(f.destId));
   const dayCount = Object.keys(f.dayPrefs || {}).filter((d) => tripDates.includes(d)).length;
@@ -60,13 +59,14 @@ export default function PlanPage() {
     }
     if(k==="locations"&&tripDates.some(d=>!dayPlan[d]?.length||Array.isArray(f.dayDestinations?.[d])&&!f.dayDestinations[d].length))x.locations="Choose at least one city for each day.";
     if (k === "who" && !(Number.isInteger(f.trav) && f.trav >= 1 && f.trav <= MAX_TRAVELERS)) x.trav = `1 to ${MAX_TRAVELERS} travelers per trip`;
-    if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > MAX_BUDGET) x.budget = "Enter at most 10,000,000 PHP"; }
+    if (k === "budget") { const error=budgetError(f.budget); if(error)x.budget=error; }
     if (k === "pref:interests" && !f.tp.interests.length) x.interests = "Pick at least one kind of place";
     if (k === "review" && !f.title.trim()) x.title = "Give your trip a name";
     setErr(x); return !Object.keys(x).length;
   };
   const next = () => {
     if (!check(key)) return;
+    if(key==="how"){setF(old=>({...old,methodChosen:true}));setStep(0);return;}
     if (key === "budget" && !f.title.trim()) setF({ ...f, title: `${dest?.DestinationName || "My"} trip` });
     setStep(step + 1);
   };
@@ -75,7 +75,7 @@ export default function PlanPage() {
     if (!last) return next();
     for (const [k] of STEPS) if (!check(k)) { goTo(k); return; }
     const dayPrefs = f.path === "Trip" && f.scope === "days" ? Object.fromEntries(Object.entries(f.dayPrefs || {}).filter(([d]) => tripDates.includes(d))) : {};
-    setDraft({ ...f, title: f.title.trim(), dayPrefs, planningMode: f.path === "Manual" ? "Manual" : picks.length ? "ExploreAndGenerate" : "Automatic", dayDestinations: dayPlan, travelers: f.isGroupTrip && f.trav>1 ? travelers.slice(0,f.trav) : [] }); r.push("/plan/building");
+    setDraft({ ...f, methodChosen:true, resumeAt:"review", budget:budgetNumber(f.budget), title: f.title.trim(), dayPrefs, planningMode: f.path === "Manual" ? "Manual" : picks.length ? "ExploreAndGenerate" : "Automatic", dayDestinations: dayPlan, travelers: f.isGroupTrip && f.trav>1 ? travelers.slice(0,f.trav) : [] }); r.push("/plan/building");
   };
 
   return (
@@ -83,16 +83,16 @@ export default function PlanPage() {
       <main className="flex-1 overflow-auto p-4 md:p-8">
         <div className="max-w-[560px] mx-auto">
           <h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Plan a trip</h1>
-          <p className="text-tx2">Step {Math.min(step, STEPS.length - 1) + 1} of {STEPS.length} · {STEPS[Math.min(step, STEPS.length - 1)][1]}</p>
+          <p className="text-tx2">{key==="how"?"Choose a planning method":`Step ${Math.min(step,STEPS.length-1)+1} of ${STEPS.length} · ${STEPS[Math.min(step,STEPS.length-1)][1]}`}</p>
 
           {/* progress */}
-          <ol className="flex gap-1.5 mt-3" aria-label="Progress">
+          {key!=="how"&&<ol className="flex gap-1.5 mt-3" aria-label="Progress">
             {STEPS.map(([k, l], i) => (
               <li key={k} className="flex-1">
                 <button type="button" disabled={i > step} onClick={() => setStep(i)} aria-label={`${l}${i < step ? " (done)" : ""}`} className={`block w-full h-1.5 rounded-full transition-colors ${i <= step ? "bg-br" : "bg-bd"}`} />
               </li>
             ))}
-          </ol>
+          </ol>}
 
           <form onSubmit={submit} noValidate className="box mt-5 fx-frame-enter" key={key}>
             {key === "how" && <>
@@ -110,6 +110,8 @@ export default function PlanPage() {
 
             {key === "where" && <>
               <h2 className="text-xl font-semibold">Where and when?</h2>
+              <div className="flex items-center justify-between gap-2 mt-2 text-sm"><span className="text-tx2">Planning: <b className="text-tx">{mode[1]}</b></span><button type="button" className="text-br font-medium whitespace-nowrap" onClick={()=>goTo("how")}>Change method</button></div>
+              {picks.length>0&&<div className="note"> {picks.length} saved place{picks.length===1?"":"s"} {f.path==="Manual"?"to add manually":"to prioritize when building your itinerary"}.</div>}
               <Field label="Reference destination" error={err.destId}><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map(d=><option key={d.DestinationID} value={d.DestinationID}>{d.City&&d.City!==d.DestinationName?`${d.City} · ${d.DestinationName}`:d.DestinationName}{d.Status==="Limited"?" (limited catalog)":""}</option>)}</select></Field><p className="lab text-tx2">This sets the initial city only. Choose any destinations for each trip day on the next step.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Start date" error={err.start}><input type="date" min={isoIn(0)} className={`input ${bad("start")}`} value={f.start} onChange={on("start")} /></Field>
@@ -166,7 +168,7 @@ export default function PlanPage() {
             {key === "budget" && <>
               <h2 className="text-xl font-semibold">What's your total budget?</h2>
               <p className="text-tx2 text-sm">For the whole group, including stays, food, activities and getting around.</p>
-              <Field label="Total budget (PHP)" error={err.budget}><input type="number" inputMode="numeric" className={`input text-lg ${bad("budget")}`} value={f.budget} onChange={on("budget", 1)} /></Field>
+              <Field label="Total budget (PHP)" error={err.budget}><input type="number" inputMode="decimal" min={1000} max={MAX_BUDGET} step="0.01" className={`input text-lg ${bad("budget")}`} value={f.budget} onChange={on("budget")} /></Field>
               {cls && <div className="note flex items-center gap-2 flex-wrap"><span>≈ <b className="text-tx">₱{Math.round(ppd).toLocaleString("en-US")}</b> per person, per day</span><span className={`badge ${cls[1]}`}>{cls[0]}</span></div>}
               <Field label="Show prices in"><select className="input" value={f.cur} onChange={on("cur")}>{Object.keys(CURS).map((c) => <option key={c}>{c}</option>)}</select></Field>
             </>}
@@ -215,7 +217,7 @@ export default function PlanPage() {
               <h2 className="text-xl font-semibold">We'll use your saved preferences</h2>
               <p className="text-tx2 text-sm">These come from your profile. You can change them there anytime.</p>
               <dl className="mt-3">{describePreferences(prefRow || {}).map(([k, v]) => <div key={k} className="row"><dt className="text-tx2">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
-              <button type="button" className="btn-sm mt-4" onClick={() => setF({ ...f, path: "Trip" })}>Answer questions for this trip instead</button>
+              <button type="button" className="btn-sm mt-4" onClick={() => {setF({...f,path:"Trip",methodChosen:true});setStep(STEPS.findIndex(([k])=>k==="saved"));}}>Answer questions for this trip instead</button>
             </>}
 
             {key === "review" && <>
