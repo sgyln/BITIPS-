@@ -13,10 +13,10 @@ const REG_STEPS = [
 // If the file is missing, the gradient layers below still render.
 const HERO_BG = [
   "linear-gradient(to top, rgba(24,20,16,.92) 0%, rgba(24,20,16,.55) 38%, rgba(24,20,16,.15) 70%, rgba(24,20,16,.35) 100%)",
-  "radial-gradient(60% 50% at 85% 10%, rgba(224,118,58,.55) 0%, rgba(224,118,58,0) 70%)",
-  "radial-gradient(70% 60% at 0% 100%, rgba(47,111,134,.65) 0%, rgba(47,111,134,0) 70%)",
+  "radial-gradient(60% 50% at 85% 10%, rgba(245,158,11,.5) 0%, rgba(245,158,11,0) 70%)",
+  "radial-gradient(70% 60% at 0% 100%, rgba(61,100,115,.7) 0%, rgba(61,100,115,0) 70%)",
   'url("/login-hero.jpg")',
-  "linear-gradient(135deg, #1f4757 0%, #2f6f86 45%, #e0763a 130%)",
+  "linear-gradient(135deg, #243b45 0%, #3d6473 50%, #b7791f 140%)",
 ].join(", ");
 
 const DESTINATIONS = [
@@ -27,7 +27,7 @@ const DESTINATIONS = [
 
 const FEATURES = ["Budget-validated", "Rule-based", "Local spots"];
 
-const BTN_ACCENT = "!bg-[#d9622b] hover:!bg-[#c4551f] !text-white shadow-[0_8px_20px_-8px_rgba(217,98,43,.7)]";
+const BTN_ACCENT = "!bg-br hover:!bg-[#325563] !text-white shadow-[0_8px_20px_-8px_rgba(61,100,115,.7)]";
 
 export default function LoginPage() {
   const { login, register, resetPassword, notice, signedIn, toast } = useApp();
@@ -140,8 +140,8 @@ export default function LoginPage() {
         className="hidden lg:flex relative overflow-hidden flex-col justify-between px-16 py-14 text-white"
         style={{ background: HERO_BG, backgroundSize: "cover", backgroundPosition: "center" }}
       >
-        <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-[#e0763a]/30 blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-[#2f6f86]/40 blur-3xl pointer-events-none" />
+        <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-hi/30 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-br/40 blur-3xl pointer-events-none" />
 
         <div className="relative inline-flex w-fit items-center gap-3 rounded-2xl bg-white/90 p-2 shadow-lg">
           <Logo size={48} />
@@ -149,7 +149,7 @@ export default function LoginPage() {
 
         <div className="relative flex flex-col gap-5">
           <h2 className="text-[44px] leading-[52px] tracking-[-1px] font-semibold max-w-[480px] drop-shadow-sm">
-            Plan trips that fit your <span className="text-[#f6a56d]">budget.</span>
+            Plan trips that fit your <span className="text-[#fbbf5a]">budget.</span>
           </h2>
           <p className="text-white/80 max-w-[460px]">
             Budget-Based Intelligent Travel Itinerary Planning System. Rule-based itineraries validated against your spending limit.
@@ -170,7 +170,7 @@ export default function LoginPage() {
           <div className="flex flex-wrap gap-x-5 gap-y-2 pt-3 border-t border-white/20 text-[13px] text-white/75">
             {FEATURES.map((t) => (
               <span key={t} className="inline-flex items-center gap-1.5">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f6a56d" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbbf5a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20 6 9 17l-5-5" />
                 </svg>
                 {t}
@@ -181,7 +181,7 @@ export default function LoginPage() {
       </div>
 
       {/* Form */}
-      <div className="relative grid place-items-center p-4 sm:p-6 overflow-auto bg-[radial-gradient(60%_50%_at_100%_0%,rgba(224,118,58,.12),transparent_70%),radial-gradient(60%_50%_at_0%_100%,rgba(47,111,134,.12),transparent_70%)]">
+      <div className="relative grid place-items-center p-4 sm:p-6 overflow-auto bg-[radial-gradient(60%_50%_at_100%_0%,rgba(245,158,11,.12),transparent_70%),radial-gradient(60%_50%_at_0%_100%,rgba(61,100,115,.12),transparent_70%)]">
         <form
           onSubmit={submit}
           noValidate
