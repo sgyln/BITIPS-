@@ -9,7 +9,7 @@ import { PLAN_PATHS, isoIn, pathOf } from "@/components/useStartPlan";
 import { PrefAccordion, PrefSection, SECTIONS, TRIP_SECTIONS, DAY_SECTIONS } from "@/components/PrefSections";
 import { describePreferences } from "@/lib/preferences";
 import { normalizedPerPersonPerDay } from "@/lib/budget";
-import { CURS, DIETARY_OPTIONS, MAX_BUDGET, MAX_TRAVELERS, rowToPref } from "@/lib/consts";
+import { CURS, DIETARY_OPTIONS, MAX_BUDGET, travelerLimit, rowToPref } from "@/lib/consts";
 
 // One question per screen. Each step validates only its own fields, so people never face a wall of inputs.
 // The trip questions only appear on the "Answer a few questions" path, and the per-day screen only when
@@ -31,7 +31,7 @@ export default function PlanPage() {
   const [travelers, setTravelers] = useState(draft?.travelers || [{ name: "Organizer", dietary: "None", accessibility: "", mandatory: [] }]);
   useEffect(() => { if (!draft) r.replace("/"); }, [draft, r]);
   if (!f) return null;
-  const maxDays = db.system_rule.maxDays, on = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  const MAX_TRAVELERS = travelerLimit(db.system_rule), maxDays = db.system_rule.maxDays, on = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
   const bad = (k) => (err[k] ? "border-df" : "");
   const addTrav = () => setTravelers([...travelers, { name: `Traveler ${travelers.length + 1}`, dietary: "None", accessibility: "", mandatory: [] }]);
   const updTrav = (idx, k, val) => setTravelers(travelers.map((t, i) => (i === idx ? { ...t, [k]: val, mandatory: k === "dietary" && val !== "None" ? [val] : t.mandatory } : t)));

@@ -6,7 +6,7 @@ import { Ends } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { catalog, computeBudget, daysBetween, generate, minFeasible, place } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
-import { prefToRow } from "@/lib/consts";
+import { prefToRow, travelerLimit } from "@/lib/consts";
 import { dayFields } from "@/lib/preferences";
 
 // Turns the planner's answers into the stored shape. A day keeps only what differs from the trip answers.
@@ -26,6 +26,7 @@ export default function BuildingPage() {
     if (started.current) return; started.current = true;
     const ts = [1, 2, 3].map((i) => setTimeout(() => setK(i), i * 600));
     (async () => {
+      if (!Number.isInteger(draft.trav) || draft.trav < 1 || draft.trav > travelerLimit(db.system_rule)) { toast("The traveler limit has changed. Please review the traveler count."); r.replace("/plan"); return; }
       const dest = place(db, draft.destId), dates = daysBetween(draft.start, draft.end), c = catalog(db, dest.Region);
       await new Promise((res) => setTimeout(res, 2000));
       if (!c.activities.length) return setStop({ type: "limited", dest });

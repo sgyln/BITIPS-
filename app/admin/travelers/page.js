@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { computeBudget } from "@/lib/engine";
 import AdminShell from "@/components/AdminShell";
 import { useApp } from "@/components/Providers";
 import { ChartCard, Donut, HBar, Heatmap, Histogram, Kpi, Line, Scatter, binValues, foldOther, pct, peso } from "@/components/Charts";
@@ -45,7 +46,7 @@ function Analytics() {
   const { db } = useApp();
   const [from, setFrom] = useState(""), [to, setTo] = useState(""), [region, setRegion] = useState("All"), [dest, setDest] = useState(null);
   const regions = useMemo(() => [...new Set(db.destination.map((d) => d.Region).filter(Boolean))].sort(), [db.destination]);
-  const A = useMemo(() => travelerAnalytics(db, { from, to, region }), [db, from, to, region]);
+  const A = useMemo(() => travelerAnalytics(db, { from, to, region, getPlanned: (d,id) => computeBudget(d,id).sum }), [db, from, to, region]);
   const I = insights(A, peso), K = A.kpi;
   // A click on a destination bar narrows the trip-level charts to that destination.
   const destId = dest && db.destination.find((d) => d.DestinationName === dest)?.DestinationID;
@@ -131,7 +132,7 @@ function Trips() {
   const who = (id) => { const u = db.user.find((x) => x.UserID === id); return u ? `${u.FirstName} ${u.LastName}` : "—"; };
   const rows = all.filter((i) => (st === "All" || i.Status === st) && (!q || `${i.ItineraryName} ${who(i.UserID)} ${db.destination.find((d) => d.DestinationID === i.DestinationID)?.DestinationName}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => (desc ? -1 : 1) * String(a.StartDate).localeCompare(String(b.StartDate))).slice(0, 300);
-  const money = (i) => { const b = db.trip_budget.find((x) => x.ItineraryID === i.ItineraryID), p = db.itinerary_item.filter((x) => x.ItineraryID === i.ItineraryID).reduce((s, x) => s + (Number(x.EstimatedCost) || 0), 0); return [Number(b?.TotalBudget) || 0, p]; };
+  const money = (i) => { const b = db.trip_budget.find((x) => x.ItineraryID === i.ItineraryID), p = b ? computeBudget(db,i.ItineraryID).sum : 0; return [Number(b?.TotalBudget) || 0, p]; };
   return (
     <>
       <div className="flex gap-2 flex-wrap"><input className="input !max-w-[320px] !h-10" placeholder="Search trip, traveler or destination" value={q} onChange={(e) => setQ(e.target.value)} />

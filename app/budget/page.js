@@ -21,7 +21,7 @@ export default function BudgetPage() {
       <main className="flex-1 overflow-auto p-4 md:p-8"><div className="max-w-[1120px] mx-auto flex flex-col gap-4">
         <div className="flex justify-between items-center gap-3 flex-wrap"><h1 className="text-[28px] leading-9 font-semibold tracking-[-.5px]">Budget Overview</h1><select className="input !w-[260px] !h-11 !rounded-full" value={v.it.ItineraryID} onChange={(e) => setSel(+e.target.value)}>{L.map((x) => <option key={x.it.ItineraryID} value={x.it.ItineraryID}>{x.it.ItineraryName}</option>)}</select></div>
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
-          {stat("Total Budget", f(B.TotalBudget), B.BudgetStatus, "bg-bg2 text-tx2")}
+          {stat("Total Budget", f(B.TotalBudget), df > 0 ? "Over Budget" : (T.unknownLegs || T.unknownItems) ? "Known costs only" : "Within Budget", "bg-bg2 text-tx2")}
           {stat("Planned Spend", f(T.sum), df > 0 ? `▲ ${pc}% over` : `▼ ${pc}% under`, df > 0 ? "bg-ebg text-efg" : "bg-ev text-ok")}
           {stat("Remaining", (df > 0 ? "-" : "") + f(Math.abs(df)), df > 0 ? "Deficit" : "Surplus", df > 0 ? "bg-ebg text-efg" : "bg-ev text-ok")}
           {stat("Trips Within Budget", `${ok} of ${L.length}`, "Across all trips", "bg-ev text-ok")}

@@ -13,7 +13,7 @@ export default function TransportGuide({ itId, legs, stops, fmt, title = "Gettin
   const interCity = db.transport_option.filter((t) => t.TransportLevel === "Inter-City" && t.AvailabilityStatus !== "Archived" && (!destCity || t.DestinationCity === destCity || t.OriginCity === destCity));
   const choose = (g, type) => {
     if (type === g.mode) return;
-    const e = commit((d) => setLegTransport(d, itId, g.fromId, g.toId, type));
+    const e = commit((d) => setLegTransport(d, itId, g.key, type));
     toast(e || `This ride is now by ${type.toLowerCase()}. Fare and budget updated.`);
   };
   return (
@@ -24,25 +24,25 @@ export default function TransportGuide({ itId, legs, stops, fmt, title = "Gettin
         const a = stops[g.from], b = stops[g.to];
         return (
           <div key={`${g.from}-${g.to}`} className="rounded-2xl border border-bd p-3">
-            <div className="font-medium">{a.name} → {b.name}</div>
-            <div className="lab text-tx2">{g.boat ? "Boat access · no road route (ocean boundary)" : `${g.km.toFixed(1)} km · about ${g.mins} min`}</div>
+            <div className="font-medium">{g.from + 1}. {a.name} → {g.to + 1}. {b.name}</div>
+            <div className="lab text-tx2">{g.same ? "Same location · no fare" : g.boat ? "Boat access · no road route" : g.missing ? "Missing coordinates" : `${g.km.toFixed(1)} km · about ${g.mins} min (estimated)`}</div>
             {!g.boat && g.options.length > 0 && <div role="radiogroup" aria-label={`Ride from ${a.name} to ${b.name}`} className="flex flex-col gap-2 mt-2">
               {g.options.map((o) => {
                 const on = g.mode === o.type;
                 return (
-                  <button key={o.row.TransportID} type="button" role="radio" aria-checked={on} onClick={() => choose(g, o.type)}
+                  <button key={o.type} type="button" role="radio" aria-checked={on} onClick={() => choose(g, o.type)}
                     className={`card-hover text-left p-2 flex justify-between items-start gap-3 flex-wrap ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
                     <span className="min-w-0">
                       <span className="font-medium">{LABEL[o.type] || o.type}</span> <span className="lab text-tx2">{costBreakdown(o.row, "transport", trav, fmt, R)}</span>
                       {o.type === "Jeepney" && o.row.RouteStops && <span className="block lab text-tx2">Ride: <span className="badge bg-af text-br">{o.row.RouteDescription}</span></span>}
                     </span>
-                    <span className="flex gap-2 items-center whitespace-nowrap"><b>{fmt(o.cost)}</b>{on && <span className="badge bg-ev text-ok">In your budget</span>}</span>
+                    <span className="flex gap-2 items-center whitespace-nowrap"><b>{o.known ? fmt(o.cost) : "Fare unknown"}</b><span className="lab text-tx2">~{o.mins} min</span>{on && <span className="badge bg-ev text-ok">Selected</span>}</span>
                   </button>
                 );
               })}
             </div>}
             {!g.boat && g.substitutedFor && g.options.length > 0 && <div className="note note-w mt-2">{LABEL[g.substitutedFor] || g.substitutedFor} doesn't run between these stops, so this ride uses {(LABEL[g.mode] || g.mode || "").toLowerCase()}.</div>}
-            {!g.boat && !g.options.length && <div className="note note-w mt-2">No local transport is listed between these stops, so this ride isn't in your budget. Ask your host or driver about a ride, or check Getting there and back for buses and vans between towns.</div>}
+            {!g.boat && !g.same && !g.options.length && <div className="note note-w mt-2">No local transport is listed between these stops, so this ride isn't in your budget. Ask your host or driver about a ride, or check Getting there and back for buses and vans between towns.</div>}
           </div>
         );
       })}

@@ -29,9 +29,9 @@ function GettingAround() {
   const [day, setDay] = useState(() => Math.max(0, Number(sp.get("day") || 0)));
   if (!v || v.it.UserID !== user.UserID || v.it.Status === "Deleted") return <Shell active="Trips" title="Getting around"><main className="p-8"><div className="box max-w-[520px]"><h1 className="text-[22px] font-semibold">Trip not found</h1><Link className="btn-p inline-flex items-center mt-4" href="/trips">Back to My Trips</Link></div></main></Shell>;
   const { it, fmt } = v, trav = it.NumberOfTravelers, R = db.system_rule;
-  const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat).length, 0);
+  const roadLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.same && !g.missing).length, 0);
   const boatLegs = v.days.reduce((n, d) => n + d.legs.filter((g) => g.boat).length, 0);
-  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.options.length).length, 0);
+  const uncovered = v.days.reduce((n, d) => n + d.legs.filter((g) => !g.boat && !g.same && !g.known).length, 0);
   const modes = v.days.flatMap((d) => d.legs).map((g) => g.mode).filter(Boolean);
   const current = tripPreferences(db, it).PreferredTransportType || [...new Set(modes)].sort((x, y) => modes.filter((m) => m === y).length - modes.filter((m) => m === x).length)[0] || "Jeepney";
   // Only modes that run between at least one pair of stops on this trip are offered.
@@ -40,7 +40,7 @@ function GettingAround() {
   const options = kinds.map((type) => ({ type, t: sample(type).row, ...tripModeCost(db, itId, type) }));
   const cheapest = Math.min(...options.map((o) => o.total));
   const choose = (type) => {
-    if (type === current) return;
+
     const e = commit((d) => setTripTransport(d, itId, type));
     toast(e || `Getting around by ${type.toLowerCase()} now. Fares and budget updated.`);
   };
@@ -62,14 +62,14 @@ function GettingAround() {
             <h2 className="font-semibold text-lg">Your usual way around</h2>
             <p className="text-tx2 text-sm">Used for every ride where it runs. Not every stop has a jeepney, tricycle or taxi, so a ride it can't serve switches to what is available there. You can change any single ride in Day by day.</p>
             <div role="radiogroup" aria-label="Your usual way around" className="grid sm:grid-cols-3 gap-3 mt-3">
-              {options.map(({ type, t, total, rides, all }) => {
+              {options.map(({ type, t, total, rides, all, unknown }) => {
                 const on = type === current;
                 return (
                   <button key={type} type="button" role="radio" aria-checked={on} onClick={() => choose(type)}
                     className={`card-hover text-left p-3 flex flex-col gap-1 ${on ? "!border-tx ring-2 ring-tx/15" : ""}`}>
                     <span className="flex items-center justify-between gap-2"><b>{LABEL[type] || type}</b>{on ? <span className="badge bg-tx text-white">Your choice</span> : total === cheapest && <span className="badge bg-ev text-ok">Lowest</span>}</span>
                     <span className="lab text-tx2">{costBreakdown(t, "transport", trav, fmt, R)}</span>
-                    <span className="text-sm">Runs on {rides} of {all} ride{all === 1 ? "" : "s"} · <b>{fmt(total)}</b> for the trip</span>
+                    <span className="text-sm">Runs on {rides} of {all} ride{all === 1 ? "" : "s"} · <b>{fmt(total)}</b> known fares{unknown ? ` · ${unknown} unpriced` : ""}</span>
                     <span className="lab text-tx2">{NOTE[type] || t.ProviderName}</span>
                   </button>
                 );
@@ -99,7 +99,7 @@ function GettingAround() {
           <section className="flex flex-col gap-3">
             <h2 className="font-semibold text-lg">Day by day</h2>
             <div className="fx-seg" role="tablist" aria-label="Day">{v.days.map((x, i) => <button key={x.date} role="tab" aria-selected={i === day} onClick={() => setDay(i)}>Day {i + 1} · {fDate(x.date, { month: "short", day: "numeric" })}</button>)}</div>
-            <TransportGuide itId={itId} legs={D.legs} stops={D.stops} fmt={fmt} title={`Day ${day + 1}: ride by ride`} showInterCity={false} />
+            <TransportGuide itId={itId} legs={D.legs} stops={D.routeStops} fmt={fmt} title={`Day ${day + 1}: ride by ride`} showInterCity={false} />
           </section>
         </div>
       </main>

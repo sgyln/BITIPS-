@@ -27,7 +27,7 @@ export default function AdminDashboard() {
       spend: Object.entries(spend).sort().map(([m, x]) => [m, x.n, Math.round(x.budget / x.n), Math.round(x.planned / x.n)]), peak: Object.entries(peak).sort((a, b) => b[1] - a[1]).slice(0, 8),
     };
   }, [db, from, to]);
-  const A = useMemo(() => travelerAnalytics(db, { from, to }), [db, from, to]), I = insights(A, (n) => "₱" + Math.round(n).toLocaleString("en-US"));
+  const A = useMemo(() => travelerAnalytics(db, { from, to, getPlanned: (d,id) => computeBudget(d,id).sum }), [db, from, to]), I = insights(A, (n) => "₱" + Math.round(n).toLocaleString("en-US"));
   const openFb = (db.itinerary_feedback || []).filter((f) => !(db.feedback_action || []).some((a) => a.FeedbackID === f.FeedbackID && a.ActionType === "AdminReviewed"));
   const pendingV = (db.listing_verification_request || []).filter((v) => v.Status === "Pending").length;
   const peso = (n) => "₱" + Math.round(n).toLocaleString("en-US");
