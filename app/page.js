@@ -159,7 +159,7 @@ export default function ExplorePage() {
                           </div>
                         </div>
                         <span className="lab text-br whitespace-nowrap">
-                          {d.Status === "Limited" ? "Map only" : "View guide →"}
+                          {d.Status === "Limited" ? "Limited catalog" : "View guide →"}
                         </span>
                       </Link>
                     ))}

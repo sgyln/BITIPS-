@@ -7,7 +7,9 @@ import DestinationModal from "@/components/DestinationModal";
 import { Thumb, onActivate } from "@/components/ui";
 import { Chips, FilterBar, SearchBox, Select } from "@/components/Filters";
 import { useApp } from "@/components/Providers";
-import { isMain } from "@/lib/engine";
+import { travelerCatalog,destinationFor } from "@/lib/catalog";
+import { targetMatches,destKey } from "@/lib/day-destinations";
+import { hasCoordinates,isMain } from "@/lib/engine";
 
 export default function MapPage() {
   const { db } = useApp();
@@ -20,7 +22,7 @@ export default function MapPage() {
 
   if (!db) return null;
 
-  const all = db.destination.filter((d) => d.Status !== "Archived");
+  const catalog=travelerCatalog(db),all=[...catalog.destinations,...catalog.places];
   const regions = ["All", ...[...new Set(all.map((d) => d.Region).filter(Boolean))].sort()];
   const s = q.trim().toLowerCase();
   const byOthers = (d, skip) =>
@@ -37,13 +39,14 @@ export default function MapPage() {
     q && { key: "q", label: `“${q.trim()}”`, clear: () => setQ("") },
     region !== "All" && { key: "r", label: region, clear: () => setRegion("All") },
     kind !== "All" && { key: "k", label: kind === "Main" ? "Main destinations" : "Spots & attractions", clear: () => setKind("All") },
-    cover !== "All" && { key: "c", label: cover === "Full" ? "Full guide" : "Map only", clear: () => setCover("All") },
+    cover !== "All" && { key: "c", label: cover === "Full" ? "Full guide" : "Limited catalog", clear: () => setCover("All") },
     access !== "All" && { key: "a", label: `${access} access`, clear: () => setAccess("All") },
   ].filter(Boolean);
-  const hasXY = (d) => Number.isFinite(Number(d.Latitude)) && Number.isFinite(Number(d.Longitude)) && d.Latitude !== null && d.Longitude !== null;
+  const hasXY=hasCoordinates;
   const preview = focusedId && list.find((d) => d.DestinationID === focusedId);
   // Picking a place scopes the map to that place and its own area, so unrelated pins don't crowd the view.
-  const scoped = preview ? list.filter((d) => d.DestinationID === preview.DestinationID || (preview.Region && d.Region === preview.Region)) : list;
+  const main=preview&&destinationFor(db,preview);
+  const scoped=preview?list.filter(d=>d.DestinationID===preview.DestinationID||(main&&targetMatches(db,destKey(main.DestinationID),d))):list;
   const noXY = list.filter((d) => !hasXY(d)).length;
   const stops = scoped.filter(hasXY).map((d) => ({ id: d.DestinationID, lat: Number(d.Latitude), lng: Number(d.Longitude), name: d.DestinationName }));
   const chosen = sel && all.find((d) => d.DestinationID === sel);
@@ -73,7 +76,7 @@ export default function MapPage() {
             >
               <Select label="Region" value={region} onChange={setRegion} options={regions.map((r) => [r, r === "All" ? "All regions" : r])} />
               <Select label="Access" value={access} onChange={setAccess} options={[["All", "Any access"], ["Road", "Road access"], ["Boat", "Boat access"]]} />
-              <Select label="Coverage" value={cover} onChange={setCover} options={[["All", "Any coverage"], ["Full", `Full guide (${nCover("Full")})`], ["Limited", `Map only (${nCover("Limited")})`]]} />
+              <Select label="Coverage" value={cover} onChange={setCover} options={[["All", "Any coverage"], ["Full", `Full guide (${nCover("Full")})`], ["Limited", `Limited catalog (${nCover("Limited")})`]]} />
             </FilterBar>
           </div>
         </div>
@@ -92,7 +95,7 @@ export default function MapPage() {
             />
             {preview && (
               <div className="absolute top-16 left-3 z-[500] flex items-center gap-2 bg-white border border-bd rounded-full pl-3 pr-1 py-1 shadow text-[13px]">
-                <span>Showing {preview.Region || preview.DestinationName} area · {stops.length} {stops.length === 1 ? "place" : "places"}</span>
+                <span>Showing {main?.DestinationName || preview.City || preview.DestinationName} area · {stops.length} {stops.length === 1 ? "place" : "places"}</span>
                 <button type="button" className="btn-sm !h-7" onClick={() => { setFocusedId(null); setFocus(null); }}>Show all</button>
               </div>
             )}

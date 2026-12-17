@@ -20,16 +20,16 @@ export default function TripsPage() {
   const [del, setDel] = useState(null);
   const [q, setQ] = useState(""), [when, setWhen] = useState("All"), [state, setState] = useState("All"), [dest, setDest] = useState("All"), [sort, setSort] = useState("new");
 
-  const trips = db.itinerary.filter((i) => i.UserID === user.UserID && i.Status !== "Deleted").sort((a, b) => b.ItineraryID - a.ItineraryID).map((i) => viewTrip(db, i.ItineraryID));
+  const trips = db.itinerary.filter((i) => i.UserID === user.UserID && i.Status !== "Deleted").sort((a, b) => b.ItineraryID - a.ItineraryID).map((i) => viewTrip(db, i.ItineraryID)).filter(Boolean);
   const over = (v) => v.totals.deficit > 0;
   const first = mainDestinations(db).find((d) => d.Status === "Active")?.DestinationID;
-  const dests = [...new Set(trips.map((v) => v.dest.DestinationName))].sort();
+  const dests = [...new Set(trips.flatMap(v=>v.destinations))].sort();
 
   const s = q.trim().toLowerCase();
-  const byText = (v) => !s || `${v.it.ItineraryName} ${v.dest.DestinationName}`.toLowerCase().includes(s);
+  const byText = (v) => !s || `${v.it.ItineraryName} ${v.destinations.join(" ")}`.toLowerCase().includes(s);
   const byWhen = (v) => when === "All" || phaseOf(v.it) === when;
   const byState = (v) => state === "All" || (state === "Over budget" ? over(v) : !over(v));
-  const byDest = (v) => dest === "All" || v.dest.DestinationName === dest;
+  const byDest = (v) => dest === "All" || v.destinations.includes(dest);
   const L = trips.filter((v) => byText(v) && byWhen(v) && byState(v) && byDest(v)).sort((a, b) =>
     sort === "soon" ? a.it.StartDate.localeCompare(b.it.StartDate)
     : sort === "late" ? b.it.StartDate.localeCompare(a.it.StartDate)
@@ -85,7 +85,7 @@ export default function TripsPage() {
                 <Thumb src={v.dest.ImageURL} alt={v.dest.DestinationName} size={56} />
                 <div className="min-w-0">
                   <div className="text-base font-semibold truncate">{v.it.ItineraryName}</div>
-                  <div className="lab text-tx2 truncate">{v.dest.DestinationName} · {dateRange(v.it.StartDate, v.it.EndDate)}</div>
+                  <div className="lab text-tx2 truncate">{v.destinations.join(" → ")} · {dateRange(v.it.StartDate, v.it.EndDate)}</div>
                 </div>
               </Link>
               <div className="px-4">

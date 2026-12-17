@@ -26,37 +26,53 @@ export default function MapView({ stops = [], legs = [], center, search = true, 
       map.current.on("click", (e) => { const w = e.latlng.wrap(); props.current.onPick?.({ lat: +w.lat.toFixed(6), lng: +w.lng.toFixed(6) }); });
       ro = new ResizeObserver(() => map.current?.invalidateSize()); ro.observe(el.current);
       draw(); drawPick();
+      map.current.on("zoomend",()=>draw(false));
     })();
     return () => { dead = true; ro?.disconnect(); map.current?.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const sig = JSON.stringify([stops.map((s) => [s.lat, s.lng, s.name]), legs.map((l) => [l.from, l.to, l.boat, Math.round(l.km * 10), l.mins])]);
+  const sig = JSON.stringify([stops.map((s) => [s.lat, s.lng, s.name, s.number]), legs.map((l) => [l.from, l.to, l.boat, l.missing, l.same, l.km, l.mins, l.mode])]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { draw(); }, [sig]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { drawPick(); }, [picked?.[0], picked?.[1]]);
   useEffect(() => { if (focus && map.current) map.current.setView(focus, 16); }, [focus]);
 
-  function draw() {
+  function draw(refit=true) {
     const L = LRef.current; if (!L || !map.current) return;
     const { stops, legs, numbered } = props.current;
+    const has = (s) => s && s.lat != null && s.lng != null && s.lat !== "" && s.lng !== "" && Number.isFinite(+s.lat) && Number.isFinite(+s.lng) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lng) <= 180;
+    const pts = stops.filter(has).map((s) => [+s.lat, +s.lng]);
+    if(refit&&!props.current.onPick){if(pts.length>1)map.current.fitBounds(pts,{padding:[40,40],maxZoom:15});else if(pts.length===1)map.current.setView(pts[0],15);}
     layer.current.clearLayers();
-    const has = (s) => s && s.lat != null && s.lng != null && Number.isFinite(+s.lat) && Number.isFinite(+s.lng);
-    const pts = stops.filter(has).map((s) => [s.lat, s.lng]);
     legs.forEach((g) => {
-      const a = stops[g.from], b = stops[g.to]; if (!has(a) || !has(b)) return;
-      L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: g.boat ? "#e8592a" : "#3d6473", weight: 4, dashArray: g.boat ? "8 8" : null })
-        .bindTooltip(g.boat || !Number.isFinite(+g.km) || !Number.isFinite(+g.mins) ? "Route unavailable (boat access)" : `${(+g.km).toFixed(1)} km · ${g.mins} min`, { permanent: true, direction: "center", className: "" }).addTo(layer.current);
+      const a = stops[g.from], b = stops[g.to]; if (!has(a) || !has(b) || g.same) return;
+      const unknown = g.km == null || g.mins == null || g.partial;
+      L.polyline([[+a.lat, +a.lng], [+b.lat, +b.lng]], { color: unknown ? "#e8592a" : "#3d6473", weight: 4, dashArray: unknown ? "4 8" : "9 5" })
+        .bindTooltip(`${g.from + 1} → ${g.to + 1} · ${g.km==null?"Distance unverified":g.km.toFixed(1)+" km"} · ${g.mins==null?"Duration unverified":"~"+g.mins+" min"}${g.mode?" · "+esc(g.mode):""}${g.partial?" · terminal only":""} (estimated)`, { sticky: true, direction: "auto" }).addTo(layer.current);
     });
-    stops.forEach((s, i) => {
-      if (!has(s)) return;
-      const m = L.marker([s.lat, s.lng], { title: s.name, alt: s.name, keyboard: true, icon: L.divIcon({ className: "", html: `<div class="pin">${numbered ? i + 1 : "●"}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(layer.current);
-      m.bindTooltip(esc(s.name), { direction: "top", offset: [0, -14] }); // name shows on hover only
-      if (props.current.onSelect) m.on("click", () => props.current.onSelect(s)); else m.bindPopup(`<b>${esc(s.name)}</b>`, { autoPan: true, autoPanPadding: [24, 24] });
+    // Combine nearby numbered markers at this zoom, retaining every visit.
+    const groups=[];
+    stops.forEach((s,i)=>{
+      if(!has(s))return;
+      const point=map.current.latLngToLayerPoint([+s.lat,+s.lng]);
+      const group=groups.find(g=>numbered?point.distanceTo(g.point)<32: +g.visits[0].s.lat===+s.lat&&+g.visits[0].s.lng===+s.lng);
+      if(group)group.visits.push({s,i});else groups.push({point,visits:[{s,i}]});
     });
-    if (props.current.onPick) return;
-    if (pts.length > 1) map.current.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
-    else if (pts.length === 1) map.current.setView(pts[0], 15);
+    for (const {visits} of groups) {
+      const { s } = visits[0], label = numbered ? visits.map(({ i, s }) => s.number ?? i + 1).join(", ") : "●";
+      const width = Math.max(30, label.length * 7 + 16);
+      const title = visits.map(({ s, i }) => numbered ? `${s.number ?? i + 1}. ${s.name}` : s.name).join(" / ");
+      const m = L.marker([+s.lat, +s.lng], { title, alt: title, keyboard: true, icon: L.divIcon({ className: "", html: `<div class="pin" style="width:${width}px;border-radius:16px;white-space:nowrap">${esc(label)}</div>`, iconSize: [width, 30], iconAnchor: [width / 2, 15] }) }).addTo(layer.current);
+      m.bindTooltip(esc(title), { direction: "top", offset: [0, -14] });
+      if (props.current.onSelect && visits.length === 1) m.on("click", () => props.current.onSelect(s));
+      else {
+        const content=document.createElement("div");
+        visits.forEach(({s,i})=>{const row=document.createElement(props.current.onSelect?"button":"div");row.textContent=(numbered?(s.number??i+1)+". ":"")+s.name;row.style.display="block";row.style.textAlign="left";if(props.current.onSelect){row.onclick=()=>props.current.onSelect(s);row.style.textDecoration="underline";}content.appendChild(row);});
+        m.bindPopup(content,{autoPan:true,autoPanPadding:[24,24]});
+      }
+    }
+
   }
   function drawPick() {
     const L = LRef.current; if (!L || !map.current) return;
@@ -83,6 +99,7 @@ export default function MapView({ stops = [], legs = [], center, search = true, 
           <button type="button" className="btn shadow" onClick={find}>Go</button>
         </div>
       )}
+      {legs.length > 0 && <div className="absolute bottom-6 left-3 z-[500] bg-white/95 rounded-xl px-3 py-2 lab shadow max-w-[75%]">Dashed lines: estimated connections, not road navigation. Shared pins list all visits.{stops.some(s=>s.lat==null||s.lng==null)?" Some stops lack mapped coordinates.":""}</div>}
       {msg && <div className="absolute bottom-6 left-3 z-[500] bg-white rounded-full px-3 py-1 lab shadow">{msg}</div>}
     </section>
   );

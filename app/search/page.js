@@ -275,7 +275,7 @@ export default function BrowsePage() {
                           <span className="lab text-tx2 truncate">{[d.City, d.Region].filter(Boolean).join(" · ")}</span>
                           <span className="flex gap-1">
                             <span className="badge bg-af text-br">{isMain(d) ? "Destination" : "Place"}</span>
-                            {d.Status === "Limited" && <span className="badge bg-ebg text-efg">Map only</span>}
+                            {d.Status === "Limited" && <span className="badge bg-ebg text-efg">Limited catalog</span>}
                           </span>
                         </div>
                         <div className="font-semibold text-base">{d.DestinationName}</div>

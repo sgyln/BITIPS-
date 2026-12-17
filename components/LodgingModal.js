@@ -7,6 +7,7 @@ import { useApp } from "@/components/Providers";
 import { daysBetween, itemsOf, regionOf, viewTrip } from "@/lib/engine";
 import { queryProvider, refsFor, storeAvailability } from "@/lib/provider";
 import { lodgingOptions, nightsOf, setLodging } from "@/lib/lodging";
+import { targetOptions,targetMatches } from "@/lib/day-destinations";
 import { costBreakdown } from "@/lib/pricing";
 
 // Traveler picks where to stay: the same lodging for every night, or just one night.
@@ -16,7 +17,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
   useEffect(() => {
     let live = true;
     (async () => {
-      const refs = refsFor(db, regionOf(db, v.it), daysBetween(v.it.StartDate, v.it.EndDate)).filter((r) => r.type === "lodging");
+      const refs = lodgingOptions(db,itId,nights).flatMap(o=>nights.map(date=>({type:"lodging",id:o.row.AccommodationID,date})));
       const q = await queryProvider(refs, { outage: !!failProvider?.current });
       if (live && q.live) commit((d) => { storeAvailability(d, refs, q); });
     })();
@@ -24,15 +25,15 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const canSplit = nights.length > 1 && nights.includes(date);
-  const [scope, setScope] = useState("all"), [sel, setSel] = useState(null), [info, setInfo] = useState(null);
-  const dates = scope === "one" ? [date] : nights, opts = lodgingOptions(db, itId, dates);
+  const [scope, setScope] = useState(canSplit?"one":"all"), [city,setCity]=useState(""), [sel, setSel] = useState(null), [info, setInfo] = useState(null);
+  const dates = scope === "one" ? [date] : nights, opts = lodgingOptions(db, itId, dates).filter(o=>!city||targetMatches(db,city,o.row.DestinationID));
   const now = itemsOf(db, itId).filter((i) => i.AccommodationID && dates.includes(i.ItemDate));
-  const nowCost = now.reduce((s, i) => s + i.EstimatedCost, 0), known = now.length === dates.length;
+  const nowCost = now.reduce((s, i) => s + Number(i.EstimatedCost||0), 0), known = now.length === dates.length;
   const chosen = opts.find((o) => o.row.AccommodationID === sel), diff = chosen && known ? chosen.perNight * dates.length - nowCost : null;
   const over = diff != null && diff > 0 && v.totals.deficit + diff > 0;
   const apply = () => {
     const e = commit((d) => setLodging(d, itId, sel, scope === "one" ? date : null));
-    onClose(); toast(e || "Lodging updated");
+    if(!e)onClose(); toast(e || "Lodging updated");
   };
   return (
     <Modal onClose={onClose} wide>
@@ -42,6 +43,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
         <button className={`chip ${scope === "all" ? "chip-on" : ""}`} onClick={() => { setScope("all"); setSel(null); }}>All {nights.length} nights</button>
         <button className={`chip ${scope === "one" ? "chip-on" : ""}`} onClick={() => { setScope("one"); setSel(null); }}>Day {dayNo} night only</button>
       </div>}
+      <select className="input mt-3" value={city} aria-label="Filter lodging by city" onChange={e=>{setCity(e.target.value);setSel(null);}}><option value="">All cities</option>{targetOptions(db).map(o=><option key={o.key} value={o.key}>{o.label}</option>)}</select>
       <div className="flex flex-col gap-2 mt-3">
         {opts.map((o) => {
           const id = o.row.AccommodationID, shut = o.closed.length > 0, mine = known && now.every((i) => i.AccommodationID === id), on = sel === id;
@@ -65,7 +67,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
                 {o.row.AvailabilityStatus === "Limited" && <span className="badge bg-ebg text-df">Limited rooms</span>}
                 {shut && <span className="badge bg-ebg text-df">Not available on your dates</span>}
                 {mine && <span className="badge bg-ev text-ok">Current</span>}
-                {!mine && d != null && d < 0 && <span className="badge bg-ev text-ok">Saves {v.fmt(-d)}</span>}
+                {!mine && d != null && d < 0 && <span className="badge bg-ev text-ok">Room cost saves {v.fmt(-d)}</span>}
                 {!mine && d != null && d > 0 && <span className="badge bg-bg2 text-tx2">+{v.fmt(d)}</span>}
               </div>
             </button>
@@ -76,7 +78,7 @@ export default function LodgingModal({ itId, date, dayNo, onClose }) {
         })}
       </div>
       {!opts.length && <div className="note note-w">No lodging is available for this destination yet.</div>}
-      {over && <div className="note note-w">This choice puts the trip {v.fmt(v.totals.deficit + diff)} over budget. You can still choose it and adjust the budget afterward.</div>}
+      {over && <div className="note note-w">The room cost alone may put the trip over budget. Travel fares will be recalculated after choosing.</div>}
       <Ends>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn-p" disabled={!sel} onClick={apply}>Use this lodging</button>

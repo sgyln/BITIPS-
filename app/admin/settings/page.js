@@ -5,15 +5,16 @@ import { Ends, Field, Modal } from "@/components/ui";
 import { useApp } from "@/components/Providers";
 import { BD, DEFAULT_BUDGET_THRESHOLDS, RULES0 } from "@/lib/consts";
 
-const NUM = [["speedKmh", "Average local speed (km/h)"], ["circuity", "Road circuity factor"], ["mealMinutes", "Meal duration (minutes)"], ["maxDays", "Maximum trip length (days)"], ["tricycleCapacity", "Tricycle capacity (persons)"], ["taxiCapacity", "Taxi capacity (persons)"]];
+const NUM = [["speedKmh", "Average local speed (km/h)"], ["circuity", "Road circuity factor"], ["mealMinutes", "Meal duration (minutes)"], ["maxDays", "Maximum trip length (days)"], ["maxTravelers", "Maximum travelers per trip (1–10)"], ["tricycleCapacity", "Tricycle capacity (persons)"], ["taxiCapacity", "Taxi capacity (persons)"]];
 const AL = [["lodging", "Lodging"], ["meals", "Meals"], ["activities", "Activities"], ["transport", "Transportation"], ["other", "Other"]];
 const WT = [["pref", "Preference match"], ["budget", "Budget benefit"], ["schedule", "Schedule fit"], ["data", "Data completeness"], ["route", "Route fit"]];
 
 export default function RulesPage() {
-  const { db, user, commit, toast } = useApp(), [r, setR] = useState(() => structuredClone({ ...db.system_rule, budgetThresholds: db.system_rule?.budgetThresholds || DEFAULT_BUDGET_THRESHOLDS })), [err, setErr] = useState(""), [reset, setReset] = useState(false);
+  const { db, user, commit, toast } = useApp(), [r, setR] = useState(() => structuredClone({ ...RULES0, ...db.system_rule, budgetThresholds: db.system_rule?.budgetThresholds || DEFAULT_BUDGET_THRESHOLDS })), [err, setErr] = useState(""), [reset, setReset] = useState(false);
   const pct = (g) => Object.values(r[g]).reduce((s, x) => s + Number(x), 0);
   const save = () => {
     for (const [k] of NUM) if (!(Number(r[k]) > 0)) return setErr("All numeric rules must be greater than 0.");
+    if (!Number.isInteger(Number(r.maxTravelers)) || Number(r.maxTravelers) < 1 || Number(r.maxTravelers) > 10) return setErr("Maximum travelers must be a whole number from 1 to 10.");
     if (Math.abs(pct("alloc") - 1) > 0.001) return setErr(`Budget allocation must total 100% (now ${Math.round(pct("alloc") * 100)}%).`);
     if (Math.abs(pct("weights") - 1) > 0.001) return setErr(`Ranking weights must total 100% (now ${Math.round(pct("weights") * 100)}%).`);
     setErr(""); const n = structuredClone(r); NUM.forEach(([k]) => (n[k] = Number(n[k]))); ["alloc", "weights"].forEach((g) => Object.keys(n[g]).forEach((k) => (n[g][k] = Number(n[g][k]))));

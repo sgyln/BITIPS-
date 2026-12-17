@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import DayDestinations from "@/components/DayDestinations";
+import { destKey, normalizeDayPlan, targetLabel } from "@/lib/day-destinations";
 import Shell from "@/components/Shell";
 import { Field } from "@/components/ui";
 import { useApp } from "@/components/Providers";
@@ -9,12 +11,12 @@ import { PLAN_PATHS, isoIn, pathOf } from "@/components/useStartPlan";
 import { PrefAccordion, PrefSection, SECTIONS, TRIP_SECTIONS, DAY_SECTIONS } from "@/components/PrefSections";
 import { describePreferences } from "@/lib/preferences";
 import { normalizedPerPersonPerDay } from "@/lib/budget";
-import { CURS, DIETARY_OPTIONS, MAX_BUDGET, MAX_TRAVELERS, rowToPref } from "@/lib/consts";
+import { CURS, DIETARY_OPTIONS, MAX_BUDGET, travelerLimit, rowToPref } from "@/lib/consts";
 
 // One question per screen. Each step validates only its own fields, so people never face a wall of inputs.
 // The trip questions only appear on the "Answer a few questions" path, and the per-day screen only when
 // the traveler chose to set some days differently.
-const BASE = [["how", "How to plan"], ["where", "Where & when"], ["who", "Who's going"], ["budget", "Budget"]];
+const BASE = [["how", "How to plan"], ["where", "Where & when"], ["locations","Daily destinations"], ["who", "Who's going"], ["budget", "Budget"]];
 const stepsFor = (f) => [
   ...BASE,
   ...(f.path === "Trip" ? [["scope", "Trip or days"], ...TRIP_SECTIONS.map((k) => [`pref:${k}`, SECTIONS[k].title]), ...(f.scope === "days" ? [["days", "Day by day"]] : [])] : []),
@@ -26,16 +28,17 @@ const budgetClass = (ppd) => (!ppd ? null : ppd < 2000 ? ["Budget-friendly", "bg
 
 export default function PlanPage() {
   const r = useRouter(), { db, draft, setDraft, picks, prefRow } = useApp();
-  const [f, setF] = useState(draft && { path: pathOf(draft.planningMode), tp: rowToPref(prefRow), scope: "trip", dayPrefs: {}, ...draft }), [err, setErr] = useState({}), [step, setStep] = useState(0);
+  const [f, setF] = useState(draft && { path: pathOf(draft.planningMode), tp: rowToPref(prefRow), scope: "trip", dayPrefs: {}, dayDestinations: {}, ...draft }), [err, setErr] = useState({}), [step, setStep] = useState(0);
   const [openDay, setOpenDay] = useState(null), [openSec, setOpenSec] = useState(null);
   const [travelers, setTravelers] = useState(draft?.travelers || [{ name: "Organizer", dietary: "None", accessibility: "", mandatory: [] }]);
   useEffect(() => { if (!draft) r.replace("/"); }, [draft, r]);
   if (!f) return null;
-  const maxDays = db.system_rule.maxDays, on = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
+  const MAX_TRAVELERS = travelerLimit(db.system_rule), maxDays = db.system_rule.maxDays, on = (k, n) => (e) => setF({ ...f, [k]: n ? +e.target.value : e.target.value });
   const bad = (k) => (err[k] ? "border-df" : "");
   const addTrav = () => setTravelers([...travelers, { name: `Traveler ${travelers.length + 1}`, dietary: "None", accessibility: "", mandatory: [] }]);
   const updTrav = (idx, k, val) => setTravelers(travelers.map((t, i) => (i === idx ? { ...t, [k]: val, mandatory: k === "dietary" && val !== "None" ? [val] : t.mandatory } : t)));
   const delTrav = (idx) => setTravelers(travelers.filter((_, i) => i !== idx));
+  const setCount=n=>{setF({...f,trav:n,isGroupTrip:n>1&&f.isGroupTrip});setTravelers(t=>t.slice(0,n));};
 
   const dest = place(db, f.destId);
   const days = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end).length : 0;
@@ -44,15 +47,18 @@ export default function PlanPage() {
   const key = STEPS[Math.min(step, STEPS.length - 1)][0], last = step >= STEPS.length - 1;
   const goTo = (k) => setStep(Math.max(0, STEPS.findIndex(([s]) => s === k)));
   const tripDates = f.start && f.end && f.end >= f.start ? daysBetween(f.start, f.end) : [];
+  const dayPlan = normalizeDayPlan(db,f.dayDestinations,tripDates,destKey(f.destId));
   const dayCount = Object.keys(f.dayPrefs || {}).filter((d) => tripDates.includes(d)).length;
 
   const check = (k) => {
     const x = {};
     if (k === "where") {
+      if (!dest || dest.Status==="Archived") x.destId="Select a reference destination";
       if (!f.origin.trim()) x.origin = "Where are you coming from?";
       if (!f.start) x.start = "Pick a start date";
       if (!f.end || f.end < f.start) x.end = "End date must be on or after the start"; else if (daysBetween(f.start, f.end).length > maxDays) x.end = `Trips can be up to ${maxDays} days`;
     }
+    if(k==="locations"&&tripDates.some(d=>!dayPlan[d]?.length||Array.isArray(f.dayDestinations?.[d])&&!f.dayDestinations[d].length))x.locations="Choose at least one city for each day.";
     if (k === "who" && !(Number.isInteger(f.trav) && f.trav >= 1 && f.trav <= MAX_TRAVELERS)) x.trav = `1 to ${MAX_TRAVELERS} travelers per trip`;
     if (k === "budget") { const b = Number(f.budget); if (!Number.isFinite(b) || b < 1000) x.budget = "Enter a number of at least 1,000 PHP"; else if (b > MAX_BUDGET) x.budget = "Enter at most 10,000,000 PHP"; }
     if (k === "pref:interests" && !f.tp.interests.length) x.interests = "Pick at least one kind of place";
@@ -69,7 +75,7 @@ export default function PlanPage() {
     if (!last) return next();
     for (const [k] of STEPS) if (!check(k)) { goTo(k); return; }
     const dayPrefs = f.path === "Trip" && f.scope === "days" ? Object.fromEntries(Object.entries(f.dayPrefs || {}).filter(([d]) => tripDates.includes(d))) : {};
-    setDraft({ ...f, title: f.title.trim(), dayPrefs, planningMode: f.path === "Manual" ? "Manual" : picks.length ? "ExploreAndGenerate" : "Automatic", travelers: f.isGroupTrip ? travelers : [] }); r.push("/plan/building");
+    setDraft({ ...f, title: f.title.trim(), dayPrefs, planningMode: f.path === "Manual" ? "Manual" : picks.length ? "ExploreAndGenerate" : "Automatic", dayDestinations: dayPlan, travelers: f.isGroupTrip && f.trav>1 ? travelers.slice(0,f.trav) : [] }); r.push("/plan/building");
   };
 
   return (
@@ -104,7 +110,7 @@ export default function PlanPage() {
 
             {key === "where" && <>
               <h2 className="text-xl font-semibold">Where and when?</h2>
-              <Field label="Destination"><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map((d) => <option key={d.DestinationID} value={d.DestinationID} disabled={d.Status === "Limited"}>{d.DestinationName}{d.Status === "Limited" ? " (map browsing only)" : ""}</option>)}</select></Field>
+              <Field label="Reference destination" error={err.destId}><select className="input" value={f.destId} onChange={on("destId", 1)}>{mainDestinations(db).map(d=><option key={d.DestinationID} value={d.DestinationID}>{d.City&&d.City!==d.DestinationName?`${d.City} · ${d.DestinationName}`:d.DestinationName}{d.Status==="Limited"?" (limited catalog)":""}</option>)}</select></Field><p className="lab text-tx2">This sets the initial city only. Choose any destinations for each trip day on the next step.</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Start date" error={err.start}><input type="date" min={isoIn(0)} className={`input ${bad("start")}`} value={f.start} onChange={on("start")} /></Field>
                 <Field label="End date" error={err.end}><input type="date" min={f.start} className={`input ${bad("end")}`} value={f.end} onChange={on("end")} /></Field>
@@ -113,13 +119,26 @@ export default function PlanPage() {
               <Field label="Traveling from" error={err.origin}><input className={`input ${bad("origin")}`} value={f.origin} onChange={on("origin")} placeholder="e.g. Manila" /></Field>
             </>}
 
+            {key === "locations" && <>
+              <h2 className="text-xl font-semibold">Where will you go each day?</h2>
+              <p className="text-tx2 text-sm">Choose one or more cities for every day, in travel order. You can change them any time, even after your trip starts. Cities with limited catalog data are still selectable.</p>
+              {err.locations&&<div className="note note-w">{err.locations}</div>}
+              <div className="flex flex-col gap-4 mt-3">
+                {tripDates.map((date,i)=><div key={date} className="rounded-2xl border border-bd p-3">
+                  <div className="font-semibold mb-2">Day {i+1} · {fDate(date,{weekday:"short",month:"short",day:"numeric"})}</div>
+                  <DayDestinations db={db} value={f.dayDestinations?.[date]??dayPlan[date]} onChange={keys=>setF({...f,dayDestinations:{...(f.dayDestinations||{}),[date]:keys}})}/>
+                  <button type="button" className="lab text-br mt-2" onClick={()=>setF({...f,dayDestinations:{...(f.dayDestinations||{}),[date]:[destKey(f.destId)]}})}>Reset to reference destination</button>
+                </div>)}
+              </div>
+            </>}
+
             {key === "who" && <>
               <h2 className="text-xl font-semibold">Who's going?</h2>
               <Field label="Number of travelers" error={err.trav}>
                 <div className="flex items-center gap-3">
-                  <button type="button" className="btn-sm !px-0 w-10" aria-label="Fewer travelers" onClick={() => setF({ ...f, trav: Math.max(1, (f.trav || 1) - 1) })}>−</button>
+                  <button type="button" className="btn-sm !px-0 w-10" aria-label="Fewer travelers" onClick={() => setCount(Math.max(1,(f.trav||1)-1))}>−</button>
                   <span className="text-xl font-semibold w-8 text-center">{f.trav}</span>
-                  <button type="button" className="btn-sm !px-0 w-10" aria-label="More travelers" onClick={() => setF({ ...f, trav: Math.min(MAX_TRAVELERS, (f.trav || 1) + 1) })}>+</button>
+                  <button type="button" className="btn-sm !px-0 w-10" aria-label="More travelers" onClick={() => setCount(Math.min(MAX_TRAVELERS,(f.trav||1)+1))}>+</button>
                 </div>
               </Field>
               {f.trav > 1 && <>
@@ -205,7 +224,8 @@ export default function PlanPage() {
               <dl className="mt-4">
                 {[
                   ["Planning", mode[1], "how"],
-                  ["Destination", dest?.DestinationName, "where"],
+                  ["Reference destination", dest?.DestinationName, "where"],
+                  ...tripDates.map((d,i)=>[`Day ${i+1} destinations`,dayPlan[d].map(k=>targetLabel(db,k)).join(" → "),"locations"]),
                   ["Dates", f.start && f.end ? `${fDate(f.start)} – ${fDate(f.end)} · ${days} day${days > 1 ? "s" : ""}` : "", "where"],
                   ["Travelers", `${f.trav}${f.isGroupTrip ? " · special needs noted" : ""}`, "who"],
                   ["Budget", `₱${Number(f.budget).toLocaleString("en-US")}${cls ? ` · ${cls[0]}` : ""}`, "budget"],
